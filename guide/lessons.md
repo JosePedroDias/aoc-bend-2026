@@ -1,0 +1,60 @@
+# Lessons: runtime semantics, verified here
+
+Rules learned the hard way in this repo, each one verified with a
+program or a measurement before it moved here. They were prose comments
+in the laws file while the drawing library had no falsifiable laws; they
+moved to guide/ when the laws became real, so the laws file could hold
+only what its proof gate can check. Read this before writing branchy or
+recursive code.
+
+1. **Bool.pick is lazy in its unchosen branch on the JS lane**
+   (verified: a 20M-step Nat countdown sat in the unpicked branch and
+   the call returned in 0.17s). Guarding an expensive call with a pick
+   is safe there - but see rule 7 before trusting it on a native build.
+
+2. Reuse comes from `+` on PARAMETERS. Matching a `+` parameter makes
+   its pattern binders reusable: `def f(+depth: Nat, ...)` then
+   `case 1n+p:` may use `p` in several recursive calls. A plain
+   parameter's binder is affine (consumed more than once).
+
+3. `+` binders also work inside constructor patterns: `case Con{+c, t}:`
+   when the field is read more than once. Do not put `+` through nested
+   TUPLE patterns (the checker cannot infer the dependent hole - see
+   guide/dos_and_donts.md don't 19).
+
+4. Local imports need an alias: `import ./draw/draw.bend as D` - a bare
+   `import ./file.bend` is a parse error. Defs then answer as
+   `D.Draw.px`.
+
+5. App takes both fields: `~App{view_lambda, tick}`, and tick's S
+   argument is affine by App's type - keep it to one use per event
+   (the tick in guide/examples/window_events.bend), and push any
+   multi-use into a small helper def.
+
+6. The checker fully evaluates erased/template arguments (~app lambdas):
+   passing a big-scene lambda makes `bend --check-only` minutes-slow.
+   Typecheck a scene as a plain def call instead when possible.
+
+7. **Pick strictness differs by lane: the JS lane evaluates only the
+   chosen branch, the native runtime evaluates BOTH eagerly.** Never put
+   a recursive call or a division inside a pick branch - branch with a
+   match instead (a small helper def taking the Bool as a parameter, or
+   a verdict Data value computed by the caller and passed down, like
+   FillV in draw/draw.bend). Picks are fine for arithmetic and tiny
+   constructors. This one cost 172x on the native lane (4^8 evaluations
+   per pixel); the bench that measured it is gone - the number stays.
+
+8. pick(A, c, a, b) answers a when c is True - write the TRUE branch
+   first. Listing "left" first for a "is x in the right half" test
+   mirrored every drawing to 255-x (found via a two-pixel probe: the
+   first pixel vanished; positions 20,21 showed up at 234,235). The
+   law that now pins this is `pixel_lands_where_asked` in
+   draw/LAWS.bend - the bug would have been a failing check instead of
+   a debugging
+   session.
+
+9. Multi-scrutinee matches must scrutinize parameters in parameter
+   order (match depth img v: works; match v depth img: is rejected).
+
+10. `+x = expr` lets (also with `: T`) are legal in def bodies and in
+    do-blocks (`+c : T <- ...`); use them for any local read twice.
