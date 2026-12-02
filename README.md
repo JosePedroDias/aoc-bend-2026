@@ -32,19 +32,14 @@ and each day picks the Data its access pattern wants.
 
 ## Status
 
-- d01 - done, both parts. Dusty Shed, the opener, as a pipeline: keep
-  the real lines (the trailing newline's empty one would count as a
-  phantom id 0), one Array counter per id (IDs stay under 1024; Base's
-  Map is string-keyed), collect the nonzero slots as (id, count)
-  tallies, sort by count - the first three are the least common, the
-  last three the most - and multiply each three. Sample: 186276 /
-  193050; the run defaults to the sample until the real list is
-  wanted.
+- d01 - the agent did it all, unfortunately
+- d02 - this time i was able to create 90% of part 1's type and functions, which some back and forth. part 2 is still fully AI authored.
 
 ## Commands
 
 ```sh
 bend d01/PROOF.bend                  # day 1's own gate
+#... (per day)
 bend draw/PROOF.bend                 # the drawing library's gate
 
 bend d01/run.bend
@@ -52,4 +47,5 @@ bend d01/run.bend d01/input.txt
 bend d01/run.bend -o d01/run
 d01/run
 d01/run d01/input.txt
+#... (per day)
 ```

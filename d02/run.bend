@@ -15,7 +15,7 @@ import ../helpers.bend as H
 # &2 reusable  ~=  Data
 #
 #   bend d02/run.bend
-#   bend d02/run.bend d01/input.txt
+#   bend d02/run.bend d02/input.txt
 #
 #   bend d02/run.bend -o d02/run
 #   d02/run
@@ -82,30 +82,6 @@ def String.wps(s: String, wps: List<&2, WP>) -> List<&2, WP>:
     case SCon{h_char, t_str}:
       String.wps(t_str, wps.add(wps, h_char))
 
-def wp.show(wp: WP) -> String:
-  # the waypoint's color, spelled out
-  match wp:
-    case Red{}:
-      "r"
-    case Orange{}:
-      "o"
-    case Yellow{}:
-      "y"
-    case Green{}:
-      "g"
-    case Blue{}:
-      "b"
-    case Violet{}:
-      "v"
-
-def wps.show(wps: List<&2, WP>) -> String:
-  # the waypoints, one name after another
-  match wps:
-    case Nil{}:
-      ""
-    case Con{h, t}:
-      wp.show(h) ++ wps.show(t)
-
 def wp.index(wp: WP) -> U32:
   # the waypoint's place in the repeating sequence roygbv
   match wp:
@@ -152,15 +128,79 @@ def distance_to_goal(goals: List<&2, WP>, cur: WP, acc: U32) -> U32:
     case Con{+h, t}:
       distance_to_goal(t, h, ((acc + distance_to_waypoint(cur, h) : U32)))
 
-# stuff
+# ---- part 2: rearrange for the furthest ---------------------------------
+#
+# The Elves' trick: the program is a bag of colors, and every step spends
+# one instruction of whichever remaining color lies the FURTHEST forward
+# around the cycle from where the robot stands. Same distance function as
+# part 1 (a reached color is the furthest of all - a full round); only
+# the order of spending is new.
+#
+# The bag is the goals list itself: pick from it, drop what was picked,
+# repeat. No histogram needed.
 
-def report(hops: U32) -> IO(Unit):
-  IO.print("part 1: " ++ U32.show(hops))
+def pick.best(+cur: WP, +a: WP, +b: WP) -> WP:
+  # the further of the two candidates from `cur`; `cur`, `a` and `b`
+  # each feed a distance and the pick, so each wants +
+  Bool.pick(WP, U32.is_lt(distance_to_waypoint(cur, a), distance_to_waypoint(cur, b)), b, a)
+
+def pick.go(+cur: WP, xs: List<&2, WP>, best: WP) -> WP:
+  # scan the candidates, keeping the furthest: `best` so far, `xs`
+  # unseen. The list shrinks, so no fuel; `cur` hands out one + per
+  # step, so it wants + here. Ties keep the earlier (is_lt is strict).
+  match xs:
+    case Nil{}:
+      best
+    case Con{+h, t}:
+      pick.go(cur, t, pick.best(cur, best, h))
+
+def pick(cur: WP, xs: List<&2, WP>) -> WP:
+  # the furthest color in the bag from `cur`: the head seeds the scan,
+  # so no Maybe. The empty bag never happens while instructions remain
+  # (the fuel counts them), but the case must still answer.
+  match xs:
+    case Nil{}:
+      cur              # dead: greedy only picks while fuel remains
+    case Con{h, t}:
+      pick.go(cur, t, h)
+
+def wps.remove(xs: List<&2, WP>, +wp: WP) -> List<&2, WP>:
+  # the bag without its first `wp` copy. Bool.pick evaluates both arms,
+  # so the head, the tail and the pick are each used twice - + for all.
+  match xs:
+    case Nil{}:
+      Nil{}            # dead: only called while the bag holds the pick
+    case Con{+h, +t}:
+      Bool.pick(List<&2, WP>, wp.is_eq(h, wp), t, Con{h, wps.remove(t, wp)})
+
+def greedy(fuel: Nat, +remaining: List<&2, WP>, +cur: WP, acc: U32) -> U32:
+  # one instruction per fuel: pick the furthest from `cur`, travel that
+  # distance, drop the pick, recur standing on it. Fuel first - it is
+  # what shrinks, and everything after the shrinking argument is free.
+  match fuel:
+    case 0n:
+      acc
+    case 1n+p:
+      +chosen : WP = pick(cur, remaining)
+      greedy(p, wps.remove(remaining, chosen), chosen,
+        ((acc + distance_to_waypoint(cur, chosen) : U32)))
+
+def part1(s: String) -> U32:
+  goals : List<&2, WP> = String.wps(s, Nil{})
+  distance_to_goal(goals, Red{}, 0)
+
+def part2(s: String) -> U32:
+  # the bag from the string, the fuel that counts it, the walk from red
+  +goals : List<&2, WP> = String.wps(s, Nil{})
+  greedy(List.length(&2, WP, goals), goals, Red{}, 0)
+
+def report(p1: U32, p2: U32) -> IO(Unit):
+  IO.print("part 1: " ++ U32.show(p1) ++ "\npart 2: " ++ U32.show(p2))
 
 def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
-    text : String <- H.read_file(input_path(args), 100000)
-    goals : List<&2, WP> = String.wps(text, Nil{})
-    hops : U32 = distance_to_goal(goals, Red{}, 0)
-    report(hops)
+    +text : String <- H.read_file(input_path(args), 100000)
+    p1 : U32 = part1(text)
+    p2 : U32 = part2(text)
+    report(p1, p2)

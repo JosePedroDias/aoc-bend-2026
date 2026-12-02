@@ -43,9 +43,8 @@ law a_reached_goal_still_travels_a_full_round:
   {D.distance_to_waypoint(D.Red{}, D.Red{}) == (6 : U32) : U32}
 
 # The sample the puzzle publishes, end to end: starting in red, the
-# eight repeating cycles travel 53 - the first goal is r where the walk
-# already stands, and a reached goal travels the full round, so the
-# first pass costs 11 and every later one wraps from v for 6.
+# program obbvb travels 16 - o is one ahead (1), the first b three (3),
+# the second b a full round (6), v one back (1), and the last b five (5).
 def sample() -> String:
   "obbvb"
 
@@ -54,3 +53,29 @@ def sample_distance() -> U32:
 
 law the_sample_answers:
   {sample_distance() == (16 : U32) : U32}
+
+# ---- part 2: the Elves' trick ----
+
+# The pick is the furthest color from where the robot stands: from red,
+# r travels a full round (6), b four, y two - so r wins.
+law pick_takes_the_furthest:
+  {D.pick(D.Red{}, [D.Red{}, D.Yellow{}, D.Blue{}]) == D.Red{} : D.WP}
+
+# Remove drops exactly the first copy of the pick and keeps the rest.
+law remove_drops_the_pick:
+  {D.wps.remove([D.Red{}, D.Green{}, D.Red{}], D.Red{})
+   == Con{D.Green{}, Con{D.Red{}, Nil{}}} : List<&2, D.WP>}
+
+# The four programs the puzzle works through by hand, end to end: the
+# bag is spent on the furthest color each step, starting in red.
+law part2_rybryb_travels:
+  {D.part2("rybryb") == (32 : U32) : U32}
+
+law part2_vrvbvg_travels:
+  {D.part2("vrvbvg") == (33 : U32) : U32}
+
+law part2_groovyyoyo_travels:
+  {D.part2("groovyyoyo") == (55 : U32) : U32}
+
+law part2_three_cycles_travel:
+  {D.part2("roygbvroygbvroygbv") == (103 : U32) : U32}

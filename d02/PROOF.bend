@@ -25,3 +25,21 @@ def L.a_reached_goal_still_travels_a_full_round():
 
 def L.the_sample_answers():
   {==}
+
+def L.part2_rybryb_travels():
+  {==}
+
+def L.part2_vrvbvg_travels():
+  {==}
+
+def L.part2_groovyyoyo_travels():
+  {==}
+
+def L.part2_three_cycles_travel():
+  {==}
+
+def L.pick_takes_the_furthest():
+  {==}
+
+def L.remove_drops_the_pick():
+  {==}
