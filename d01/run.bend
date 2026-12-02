@@ -16,8 +16,8 @@ import ../helpers.bend as H
 #   the tallies --sorted by count -> first three / last three
 #   each three, multiplied
 #
-#   bend d01/run.bend                       # the sample
-#   bend d01/run.bend d01/input.txt    # the real list
+#   bend d01/run.bend
+#   bend d01/run.bend d01/input.txt
 #
 #   bend d01/run.bend -o d01/run
 #   d01/run
@@ -48,19 +48,12 @@ def read_id(s: String) -> U32:
   # every kept line is a number, so the 0 fallback never fires
   read_num.of(U32.read(s))
 
-def rev_ids(xs: List<&2, U32>, acc: List<&2, U32>) -> List<&2, U32>:
-  match xs:
-    case Nil{}:
-      acc
-    case Con{h, t}:
-      rev_ids(t, Con{h, acc})
-
 def ids.of(lines: List<&2, String>, acc: List<&2, U32>) -> List<&2, U32>:
   # each kept line as a number, collected back to front, turned around
   # at the end
   match lines:
     case Nil{}:
-      rev_ids(acc, Nil{})
+      List.reverse(&2, U32, acc)
     case Con{line, rest}:
       ids.of(rest, Con{read_id(line), acc})
 
@@ -96,20 +89,13 @@ def histogram.of(ids: List<&2, U32>, a: Array<U32>) -> Array<U32>:
 type Tally is Data:
   Tally{id: U32, n: U32}
 
-def rev_tallies(xs: List<&2, Tally>, acc: List<&2, Tally>) -> List<&2, Tally>:
-  match xs:
-    case Nil{}:
-      acc
-    case Con{h, t}:
-      rev_tallies(t, Con{h, acc})
-
 def tallies.of(fuel: Nat, av: Array<U32> & U32, +id: U32, +acc: List<&2, Tally>) -> List<&2, Tally>:
   # one counter per step, ids ascending; every id that appears becomes
   # a Tally, collected back to front and turned around at the end
   # (av is Array.get's (array, count) answer for the current id)
   match fuel av:
     case 0n, _:
-      rev_tallies(acc, Nil{})
+      List.reverse(&2, Tally, acc)
     case 1n+q, (a2, +v):
       tallies.of(q, Array.get(U32, a2, (id + 1 : U32)), (id + 1 : U32),
         Bool.pick(List<&2, Tally>, U32.is_eq(v, 0), acc, Con{Tally{id, v}, acc}))
