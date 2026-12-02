@@ -17,6 +17,10 @@ I prepared an abstract set of drawing tools I expect to need to understand futur
   the actual inputs `input.txt` are yours and gitignored - drop them in beside the
   samples. A day can keep its claims as laws beside it, proven by its
   own gate.
+- `intros/` - one entry per day, `dNN.md`: the puzzle with the story's
+  prose boiled off - rules, both parts, a worked example verified against
+  the day's laws - so the challenge can be re-coded without re-reading
+  the original.
 - `draw/` - the drawing library and its exercisers. `draw/draw.bend` is
   a pure 2D library over Base's `Image` quadtree: every primitive is an
   `Image -> Image` function, no effects. May present on a window and/or save to PPM file. Super crude, without antialiasing. In OSX, bundled `sips` utility can convert PPMs to PNGs: `sips -s format png input.ppm --out output.png`
