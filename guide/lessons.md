@@ -58,3 +58,15 @@ recursive code.
 
 10. `+x = expr` lets (also with `: T`) are legal in def bodies and in
     do-blocks (`+c : T <- ...`); use them for any local read twice.
+
+11. **A function called per element must be a `~` template argument.**
+    A closure is callable at most once and functions are `Type`, so no
+    `+` exists for them: no runtime function value can survive a loop.
+    A `~` argument is syntax, inlined at compile time, so it costs
+    nothing at runtime and may be called as many times as the loop
+    likes; a function called at most once may stay a runtime closure.
+    Base's own `List.find` holds both in one def: `~f` for the
+    per-element predicate, the `u => List.find(~A, ~f, t)` closure
+    handed to `List.find.if` for the at-most-once rest. `bend guide`
+    states each half (Templates, Closures) but never the join;
+    `guide/examples/lists.bend` rolls the pair monomorphic.

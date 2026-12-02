@@ -29,6 +29,12 @@ patterns over inventing new I/O shapes:
     empty lines dropped); start each day from this.
   - `io_basics.bend` — console, env, time, random, and stdin (open
     `/dev/stdin` once, early).
+  - `lists.bend` — the argmax trio (entry point, comparator, loop — d02's
+    pick, distilled) and find/remove/map/fold over one bag, beside Base's
+    own `List.find`/`List.show`/`List.sort`/`List.foldl` calls.
+  - `strings.bend` — string iteration as the SNil/SCon walk (count,
+    collect), with `String.to_list`/`from_list` as the bridge to the
+    whole List kit.
   - `files.bend` — every `File.*` effect plus the helper kit.
   - `concurrency.bend` — `IO.fork`/`join`/`spawn`/`within` and `Chan.*`.
   - `process.bend` — `Process.run`, `IO.args_bytes`, `IO.pass`, `IO.pure`.

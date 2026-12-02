@@ -158,6 +158,20 @@ A file with no `main` only checks, printing `ALL PROOFS CHECK` when clean.
 Faster than a run, and nothing opens a window or a socket while you iterate
 on annotations.
 
+### 13. Pass a template's quantity with `~`
+
+A def generic over its quantity receives it like any other template
+argument, tilde included. Base's `List.show` is `(~a: Quant, ~A: Kind(a),
+~f: A -> String, xs: List<a, A>)`, so the reusable-bag call is:
+
+```python
+    shown : String = List.show(~&2, ~Fruit, ~fruit.show, bag)
+```
+
+The `~&2` spelling had no call site anywhere in the installation — only
+base.bend's own signature; `guide/examples/lists.bend` is its
+verification.
+
 ## Don'ts — constructs that fight each other
 
 ### 1. Don't put a `match` inside a do-block
@@ -360,3 +374,20 @@ def outer(t: U32 & U32 & U32) -> U32:
 ```
 
 (Found while writing `d01/run.bend`; the staged shape above is verified.)
+
+### 20. Don't pass a reusable list to `List.map`
+
+`List.map(~A: Type, ~B: Type, ~f: A -> B, xs: List<A>)` is typed over
+affine lists — `List<A>` is short for `List<&1, A>`, and `Type` is
+`Kind(&1)` — and the checker does not weaken a reusable list to an
+affine one:
+
+> expected : List<&1, Fruit>
+> observed : List<&2, Fruit>
+
+For a `List<&2, T>` bag, roll a monomorphic map (`names.of` in
+`guide/examples/lists.bend`) or use the quant-parametric family
+(`List.show(~&2, ~T, ~f, xs)`).
+
+(Found while writing `guide/examples/lists.bend`; the probe is reverted,
+the fact stays.)
