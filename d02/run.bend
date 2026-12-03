@@ -21,16 +21,6 @@ import ../helpers.bend as H
 #   d02/run
 #   d02/run d02/input.txt
 
-def input_path.of(got: Maybe<&1, String>) -> String:
-  match got:
-    case Some{p}:
-      p
-    case None{}:
-      "d02/sample.txt"
-
-def input_path(args: List<String>) -> String:
-  input_path.of(List.get(&1, String, args, 1n))
-
 # waypoints
 
 type WP is Data:
@@ -194,13 +184,10 @@ def part2(s: String) -> U32:
   +goals : List<&2, WP> = String.wps(s, Nil{})
   greedy(List.length(&2, WP, goals), goals, Red{}, 0)
 
-def report(p1: U32, p2: U32) -> IO(Unit):
-  IO.print("part 1: " ++ U32.show(p1) ++ "\npart 2: " ++ U32.show(p2))
-
 def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
-    +text : String <- H.read_file(input_path(args), 100000)
+    +text : String <- H.read_file(H.input_path(args, "d02/sample.txt"), 100000)
     p1 : U32 = part1(text)
     p2 : U32 = part2(text)
-    report(p1, p2)
+    H.report(p1, p2)

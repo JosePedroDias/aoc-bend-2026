@@ -124,17 +124,6 @@ def last_three(ts: List<&2, Tally>) -> List<&2, Tally>:
 
 # ---- the answers ----------------------------------------------------------------
 
-def input_path.of(got: Maybe<&1, String>) -> String:
-  match got:
-    case Some{p}:
-      p
-    case None{}:
-      "d01/sample.txt"
-
-def input_path(args: List<String>) -> String:
-  # the sample by default, or the file a run argument names
-  input_path.of(List.get(&1, String, args, 1n))
-
 def report(got: List<&2, Tally> & List<&2, Tally>) -> IO(Unit):
   # part 1: the last three of the ascending sort, multiplied.
   # part 2: the first three, multiplied.
@@ -161,8 +150,8 @@ def report(got: List<&2, Tally> & List<&2, Tally>) -> IO(Unit):
 def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
-    text : String <- H.read_file(input_path(args), 100000)
+    text : String <- H.read_file(H.input_path(args, "d01/sample.txt"), 100000)
     ids : List<&2, U32> = to_list_of_integers(text)
     +sorted : List<&2, Tally> = by_count(tallies.of(1024n,
       Array.get(U32, histogram.of(ids, histogram()), 0), 0, Nil{}))
-    report((last_three(sorted), first_three(sorted)))
+    report((last_three(sorted), first_three(sorted))) # this one has custom report

@@ -29,3 +29,16 @@ def read_file(path: String, max: U32) -> IO(String):
     got : File & String <- htry(File, String, File.read(f, max))
     text : String <- hfinish(String, got)
     return text
+
+def input_path.of(got: Maybe<&1, String>, default_path: String) -> String:
+  match got:
+    case Some{p}:
+      p
+    case None{}:
+      default_path
+
+def input_path(args: List<String>, default_path: String) -> String:
+  input_path.of(List.get(&1, String, args, 1n), default_path)
+
+def report(p1: U32, p2: U32) -> IO(Unit):
+    IO.print("part 1: " ++ U32.show(p1) ++ "\npart 2: " ++ U32.show(p2))
