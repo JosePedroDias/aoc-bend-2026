@@ -70,3 +70,15 @@ recursive code.
     handed to `List.find.if` for the at-most-once rest. `bend guide`
     states each half (Templates, Closures) but never the join;
     `guide/examples/lists.bend` rolls the pair monomorphic.
+
+12. **Only the special-form Array surface is callable: the
+    `[v : T^d]` literal (`Array.new`), `Array.get`, `Array.set`.** The
+    element-reading internals (`Array.get.at`, `Array.get.go`) are
+    reference implementations for the checker; calling one from user
+    code fails the *build* on both lanes — JS and native — with
+    `an open Array element type`. The structure-only helpers still
+    answer fine (`Array.size`, `Array.swap`, `Array.clone`). Read a
+    cell with `Array.get` and let it walk the size itself.
+    (Found while writing d03: a `get.at` fast path that threaded the
+    array's own capacity through the loops died at build; the probes
+    are gone, the fact stays.)

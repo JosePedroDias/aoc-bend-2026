@@ -391,3 +391,24 @@ For a `List<&2, T>` bag, roll a monomorphic map (`names.of` in
 
 (Found while writing `guide/examples/lists.bend`; the probe is reverted,
 the fact stays.)
+
+### 21. Don't destructure a computed value with a let
+
+`(a, b) = pair` in a def body works only when the right side is a
+**name** — a parameter or an already-bound variable. Point it at a call
+and don't 4's own message comes back, because the let is a match under
+the hood:
+
+> a parameter or field scrutinee (a match cannot scrutinize a computed
+> value: give it its own def)
+
+```python
+def corners.sum(a: Array<U32>, i: U32) -> ...:
+  (a1, tl) = Array.get(U32, a, i)   # refused: the right side is a call
+```
+
+Route the pair through a helper def that takes it as a parameter (do 2,
+d01's got-pair shape: `histogram.got`), or hand it on unchanged as an
+argument. Base's `((t1b, t2b), r) = rr` destructures a *parameter*, which
+is why it passes. (Found while writing d03's `corners.sum`; the probe is
+reverted, the fact stays.)
