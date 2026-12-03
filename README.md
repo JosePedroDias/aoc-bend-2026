@@ -35,6 +35,7 @@ I prepared an abstract set of drawing tools I expect to need to understand futur
 
 - d01 - the agent did this all this day, unfortunately.
 - d02 - this time i was able to create 90% of part 1's type and functions, with some back and forth. part 2 was fully AI authored.
+- d03 - did the analysis, which to be fair is pretty simple today. the code is all AI today.
 
 ## Commands
 

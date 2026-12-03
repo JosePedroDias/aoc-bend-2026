@@ -412,3 +412,25 @@ d01's got-pair shape: `histogram.got`), or hand it on unchanged as an
 argument. Base's `((t1b, t2b), r) = rr` destructures a *parameter*, which
 is why it passes. (Found while writing d03's `corners.sum`; the probe is
 reverted, the fact stays.)
+
+### 22. Don't pass a def with `+` parameters as a `~` function argument
+
+A `~f` annotation spells its argument types as arrows, and a reusable
+arrow argument has no spelling. `U32 -> +U32 -> U32` reads the `+` as
+the datatype-quantity marker:
+
+> expected : a quantified datatype after + (+D<..> sets D's leading
+> quantities to &2)
+
+and a named binder `(+x: U32)` reaches for dependent types:
+
+> expected : a bound variable
+
+The def you are passing *has* a type with those quantities (the checker
+prints it as `@+width:U32` in the mismatch), but the annotation cannot
+write them. Base's own `~f` callbacks (`List.foldl`'s `~f: B -> A -> B`)
+all take plain arguments. When the only def that fits carries `+`
+parameters, drop the indirection: two small twin defs beat a type the
+checker cannot spell. (Found while wiring d03's part 2 counter — one
+`count.squares(~walk, ...)` became `count.axis` and `count.spans`; the
+probe is reverted, the fact stays.)

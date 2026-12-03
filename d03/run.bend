@@ -11,6 +11,11 @@ import ../helpers.bend as H
 # naive approach: load map as 1D array and use % width to get a cell
 # count number of squares of each size starting with delta 1 up to delta width-1
 # answer is the sum of all found squares
+# part 2: rotations count too - the same walk over every orientation
+# a square hangs from its top corner P and a leg pair (dx, dy), dx >= 1, dy >= 0
+# side v = (dx, dy), perpendicular v' = (-dy, dx): corners at P, P+v, P+v', P+v+v'
+# flat offsets o2 = dy * width + dx (the side), o3 = dx * width - dy (the perpendicular)
+# part 1 is the dy = 0 legs; each span dx + dy holds dx orientations
 #
 #   bend d03/run.bend
 #   bend d03/run.bend d03/input.txt
@@ -23,9 +28,10 @@ import ../helpers.bend as H
 #
 # The naive plan, made concrete: the map is one 1D array, cell (x, y) at
 # index y * width + x (x is that index % width), holding 1 for a hash and 0
-# for anything else. A size-d square whose top-left cell is i has its
-# corners at i, i+d, i+wd and i+wd+d, where wd = d * width is d rows down:
-# four flags that must sum to 4.
+# for anything else. A square anchored at cell i with corner offsets o2 and
+# o3 has its corners at i, i+o2, i+o3 and i+o2+o3: four flags that must
+# sum to 4. Part 1's grid-aligned squares are the (o2, o3) = (d, d*width)
+# offsets; part 2 walks every pair.
 
 def width.of(s: String, acc: U32) -> U32:
   # the first line's length: the chars before the first newline
@@ -87,13 +93,17 @@ def map.fill(s: String, a: Array<U32>, +i: U32) -> Array<U32> & U32:
         case _:
           map.fill(t, a, (i + 1 : U32))
 
-# ---- the count: every size, every row, every cell ---------------------------
+# ---- the count: every size, every orientation, every row, every cell --------
 #
-# Three fuel walks, one inside the other: sizes (delta 1 up to delta
-# min(width, height) - 1), rows inside a size, cells inside a row. The
-# array is affine, so every read hands it back and each walk returns it
-# beside its running count - the (map, acc) pair threads through all
-# three levels.
+# Fuel walks, one inside the other: spans (s = dx + dy, 1 up to
+# min(width, height) - 1), the orientations of each span (legs (dx, dy)
+# with dx >= 1, dy = s - dx), rows inside an orientation, cells inside a
+# row. The two parts share all of it: a grid-aligned square is the
+# dy = 0 orientation, so part 1 runs the same legs walk on one leg per
+# span - and the row and cell walks below are orientation-blind, seeing
+# only the two flat corner offsets. The array is affine, so every read
+# hands it back and each walk returns it beside its running count - the
+# (map, acc) pair threads through every level.
 
 def flags.add(av: Array<U32> & U32, +sum: U32) -> Array<U32> & U32:
   # the fetched flag beside the running corner sum
@@ -102,8 +112,8 @@ def flags.add(av: Array<U32> & U32, +sum: U32) -> Array<U32> & U32:
       (a, (sum + v : U32))
 
 def corners.of(+i: U32, +d: U32, +wd: U32) -> List<&2, U32>:
-  # the four corner cells of the size-d square starting at cell i:
-  # i, i+d, i+wd and i+wd+d
+  # the four corner cells of the square anchored at cell i with corner
+  # offsets d and wd: i, i+d, i+wd and i+wd+d
   Con{i, Con{(i + d : U32), Con{(i + wd : U32), Con{((i + wd : U32) + d : U32), Nil{}}}}}
 
 def corners.sum(spots: List<&2, U32>, av: Array<U32> & U32) -> Array<U32> & U32:
@@ -122,8 +132,8 @@ def square.hit(av: Array<U32> & U32, +acc: U32) -> Array<U32> & U32:
       (a, (acc + Bool.to_u32(U32.is_eq(sum, 4)) : U32))
 
 def row.squares(fuel: Nat, av: Array<U32> & U32, +d: U32, +wd: U32, +i0: U32) -> Array<U32> & U32:
-  # one row: the size-d squares whose top-left cells are i0, i0+1, ...;
-  # fuel counts the row's width - d cells
+  # one row: the candidate squares anchored at cells i0, i0+1, ...; fuel
+  # counts the cells the row may test
   match fuel av:
     case 0n, done:
       done
@@ -131,25 +141,53 @@ def row.squares(fuel: Nat, av: Array<U32> & U32, +d: U32, +wd: U32, +i0: U32) ->
       row.squares(p, square.hit(corners.sum(corners.of(i0, d, wd), (a, 0)), acc),
         d, wd, (i0 + 1 : U32))
 
-def rows.squares(fuel: Nat, av: Array<U32> & U32, +width: U32, +d: U32, +wd: U32, +base: U32) -> Array<U32> & U32:
-  # every row: the row walk one base (a row start, y * width) further
-  # down; fuel counts the height - d rows
+def rows.squares(fuel: Nat, av: Array<U32> & U32, +width: U32, +d: U32, +wd: U32, +base: U32, +rowfuel: Nat) -> Array<U32> & U32:
+  # every row: the row walk one base (a row start, nudged right when the
+  # perpendicular reaches left) further down; fuel counts the rows,
+  # rowfuel the cells each row may test - both the caller's, computed
+  # once per orientation instead of once per row
   match fuel av:
     case 0n, done:
       done
     case 1n+p, (a, acc):
-      rows.squares(p, row.squares(U32.to_nat((width - d : U32)), (a, acc), d, wd,
-        base), width, d, wd, (base + width : U32))
+      rows.squares(p, row.squares(rowfuel, (a, acc), d, wd, base), width, d, wd,
+        (base + width : U32), rowfuel)
 
-def sizes.squares(fuel: Nat, av: Array<U32> & U32, +width: U32, +height: U32, +d: U32) -> Array<U32> & U32:
-  # every size from delta 1 up: each size walks its rows with wd = d *
-  # width; fuel counts the min(width, height) - 1 sizes
+def legs.squares(fuel: Nat, av: Array<U32> & U32, +width: U32, +height: U32, +s: U32, +dx: U32) -> Array<U32> & U32:
+  # the orientations of span s, one per fuel: the legs (dx, s - dx). The
+  # side reaches o2 = dy * width + dx cells from the top corner, the
+  # perpendicular o3 = dx * width - dy, so the corners sit at P, P + o2,
+  # P + o3 and P + o2 + o3 - part 1's own algebra with (d, wd) := (o2,
+  # o3). The perpendicular reaches dy cells left of P, so each row starts
+  # dy cells in; both walks stop s cells short of the far edge
   match fuel av:
     case 0n, done:
       done
     case 1n+p, (a, acc):
-      sizes.squares(p, rows.squares(U32.to_nat((height - d : U32)), (a, acc), width,
-        d, (d * width : U32), 0), width, height, (d + 1 : U32))
+      +dy : U32 = (s - dx : U32)
+      legs.squares(p, rows.squares(U32.to_nat((height - s : U32)), (a, acc), width,
+        ((dy * width : U32) + dx : U32), ((dx * width : U32) - dy : U32), dy,
+        U32.to_nat((width - s : U32))), width, height, s, (dx + 1 : U32))
+
+def axis.squares(fuel: Nat, av: Array<U32> & U32, +width: U32, +height: U32, +d: U32) -> Array<U32> & U32:
+  # part 1's walk: every size from delta 1 up, its one grid-aligned
+  # orientation - the (dx, dy) = (d, 0) leg of span d, alone
+  match fuel av:
+    case 0n, done:
+      done
+    case 1n+p, (a, acc):
+      axis.squares(p, legs.squares(1n, (a, acc), width, height, d, d), width,
+        height, (d + 1 : U32))
+
+def spans.squares(fuel: Nat, av: Array<U32> & U32, +width: U32, +height: U32, +s: U32) -> Array<U32> & U32:
+  # part 2's walk: every size from span 1 up, and every orientation of
+  # it - the s legs (dx, s - dx), dx from 1 to s
+  match fuel av:
+    case 0n, done:
+      done
+    case 1n+p, (a, acc):
+      spans.squares(p, legs.squares(U32.to_nat(s), (a, acc), width, height, s, 1),
+        width, height, (s + 1 : U32))
 
 def total.of(av: Array<U32> & U32) -> U32:
   # the count side of the walk's answer
@@ -163,20 +201,32 @@ def map.start(av: Array<U32> & U32) -> Array<U32> & U32:
     case (a, count):
       (a, 0)
 
-def count.squares(depth: Nat, s: String, +width: U32, +height: U32) -> U32:
-  # the sized array, filled from s, walked over every size
-  total.of(sizes.squares(U32.to_nat((U32.min(width, height) - 1 : U32)),
+def count.axis(depth: Nat, s: String, +width: U32, +height: U32) -> U32:
+  # the sized array, filled from s, walked over every size from 1 up -
+  # part 1: only the one grid-aligned orientation of each
+  total.of(axis.squares(U32.to_nat((U32.min(width, height) - 1 : U32)),
+    map.start(map.fill(s, [0 : U32^depth], 0)), width, height, 1))
+
+def count.spans(depth: Nat, s: String, +width: U32, +height: U32) -> U32:
+  # part 2: the same fill and the same start, every orientation of every
+  # size
+  total.of(spans.squares(U32.to_nat((U32.min(width, height) - 1 : U32)),
     map.start(map.fill(s, [0 : U32^depth], 0)), width, height, 1))
 
 def part1(+s: String) -> U32:
-  # the map flat, the sizes counted, the sum of all found squares
+  # the map flat, the grid-aligned orientations counted, the sum of all
+  # found squares
   +width : U32 = width.of(s, 0)
   +cells : U32 = cells.of(s, 0)
   +height : U32 = U32.div(cells, width)
-  count.squares(map.depth(cells), s, width, height)
+  count.axis(map.depth(cells), s, width, height)
 
-def part2(s: String) -> U32:
-  42
+def part2(+s: String) -> U32:
+  # the same, every rotation counted: every leg pair of every span
+  +width : U32 = width.of(s, 0)
+  +cells : U32 = cells.of(s, 0)
+  +height : U32 = U32.div(cells, width)
+  count.spans(map.depth(cells), s, width, height)
 
 def main() -> IO(Unit):
   do IO<Unit>:
