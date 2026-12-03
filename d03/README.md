@@ -4,7 +4,7 @@ The full statement of [Advent of Code 2026, day 3](https://adventofcode.com/2026
 both parts, as published. Every example map below is stored verbatim beside
 this file: `sample*.txt` for the part 1 maps, `sample*_p2.txt` for the part 2
 maps — each file named `sample<answer><letter>` after the count it proves.
-Part 1's counts are pinned as laws in `LAWS.bend` and checked by this
+Both parts' counts are pinned as laws in `LAWS.bend` and checked by this
 folder's gate (`bend d03/PROOF.bend`).
 
 ## The story
@@ -247,3 +247,53 @@ grid-aligned squares count, five once rotations do.
 | `sample6b_p2.txt`   | 7×7  | 6       |
 | `sample5_p2.txt`    | 5×5  | 5       |
 | `sample196_p2.txt`  | 7×7  | 196     |
+
+## Run calls
+
+```bash
+bend d03/PROOF.bend                      # the day's gate: the twenty laws
+bend d03/run.bend                        # the sample (the default)
+bend d03/run.bend d03/input.txt          # the real map
+bend d03/viz.bend                        # the two pictures, viz1 and viz2
+```
+
+## Time and memory, measured
+
+How: each run call wrapped in `/usr/bin/time -l` (macOS's `time -v`),
+which reports the wall clock beside the process's peak resident memory;
+the build time came from the shell's `time` around the compile call.
+
+Peak memory is the whole process - for the interpreted
+run that includes the bun runtime the interpreter lives in.
+
+All numbers are the real input (a 141×141 map), one M-series laptop
+(macbook M2 Pro); your chip will differ.
+
+| run call | wall | peak memory |
+|---|---|---|
+| `bend d03/run.bend d03/input.txt` (interpreted) | 1.87 s | ~154 MB |
+| `./d03/run d03/input.txt` (compiled) | 0.44 s | 2.0 MB |
+
+The compiled build takes ~0.7 s.
+
+Day 3's work is real at last: part 2's walk tests ~33M candidate squares,
+four reads each, so the wall clock is earned and not startup - the
+compiled binary wins on both time (4.2x) and memory (77x), day 2's
+trade with the volume turned up.
+
+The picture maker (`d03/viz.bend` - both 705×705 images, the labels
+switched off at the moment of measurement) is the heavier program: the
+same walks plus ~900K stroke stamps into the image quadtree.
+
+| run call | wall | peak memory |
+|---|---|---|
+| `bend d03/viz.bend` (interpreted) | 3.97 s | ~465 MB |
+| `./d03/viz` (compiled) | 1.41 s | 7.7 MB |
+
+Re-take the numbers any time:
+
+```bash
+/usr/bin/time -l bend d03/run.bend d03/input.txt
+bend d03/run.bend -o d03/run && /usr/bin/time -l ./d03/run d03/input.txt
+/usr/bin/time -l bend d03/viz.bend
+```
