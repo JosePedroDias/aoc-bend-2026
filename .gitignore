@@ -7,3 +7,4 @@ all_demos
 # the puzzle inputs and the compiled day binaries are yours, not the repo's
 d*/input.txt
 d*/run
+d03/viz
