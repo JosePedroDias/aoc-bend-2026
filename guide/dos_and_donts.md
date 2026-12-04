@@ -434,3 +434,27 @@ parameters, drop the indirection: two small twin defs beat a type the
 checker cannot spell. (Found while wiring d03's part 2 counter — one
 `count.squares(~walk, ...)` became `count.axis` and `count.spans`; the
 probe is reverted, the fact stays.)
+
+### 23. Don't put `+` on a `Type`-typed binder
+
+A `+` binder promises many reads, and only `Data` survives them.
+Arrays, handles and every other `Type` stay affine-only, so a reusable
+local holding one is refused:
+
+> expected : Data
+> observed : Type
+> Note: +kept can be used many times, so its type must be Data.
+
+```python
+def pass.second(av: Array<U32> & U32, ...):
+  match av:
+    case (a, +cp):
+      +kept : Array<U32> = Array.set(U32, ...)   # refused: Array is a Type
+```
+
+The fix is to let the structure say it: an array each scope reads once
+wants a plain let (`kept : Array<U32> = ...`), and only a many-read
+`Data` value wants the `+` — d01's `+v` beside the histogram is a U32,
+and the `+cp` in the pattern above passes for the same reason.
+(Found while writing d04's `pass.second`; the plain-let shape is
+verified there.)

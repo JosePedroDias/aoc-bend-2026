@@ -254,7 +254,7 @@ grid-aligned squares count, five once rotations do.
 bend d03/PROOF.bend                      # the day's gate: the twenty laws
 bend d03/run.bend                        # the sample (the default)
 bend d03/run.bend d03/input.txt          # the real map
-bend d03/viz.bend                        # the two pictures, viz1 and viz2
+bend d03/viz.bend                        # the two span sheets, viz1 and viz2
 ```
 
 ## Time and memory, measured
@@ -281,14 +281,21 @@ four reads each, so the wall clock is earned and not startup - the
 compiled binary wins on both time (4.2x) and memory (77x), day 2's
 trade with the volume turned up.
 
-The picture maker (`d03/viz.bend` - both 705×705 images, the labels
-switched off at the moment of measurement) is the heavier program: the
-same walks plus ~900K stroke stamps into the image quadtree.
+The picture maker (`d03/viz.bend`) draws each part as a contact
+sheet instead of one overloaded board: one panel per span, the board's
+trees dimmed, that span's squares ringed and their corner trees marked
+in the span's one hue, captioned `S<span> N<count>` with the span in
+its own color. The caption counts sum to the part's answer, and each
+panel doubles as the legend of its own hue. The canvas scales to the
+map - 20-pixel cells on a 7×7 sample, 2-3 on the real one - so the
+sample corpus reads as easily as the real input. It is the heavier
+program: the same walks plus ~185 board repaints and ~1.4M stamps and
+fills into the image quadtrees.
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d03/viz.bend` (interpreted) | 3.97 s | ~465 MB |
-| `./d03/viz` (compiled) | 1.41 s | 7.7 MB |
+| `bend d03/viz.bend` (interpreted) | 10.9 s | ~1.1 GB |
+| `./d03/viz` (compiled) | 4.7 s | 57 MB |
 
 Re-take the numbers any time:
 
