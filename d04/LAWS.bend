@@ -66,3 +66,26 @@ law empty_lines_are_not_barcodes:
 # No barcodes at all: nothing to print, nothing to pay.
 law an_empty_input_costs_nothing:
   {D.part1("\n") == 0 : U32}
+
+# --- part 2 -----------------------------------------------------------------
+#
+# The document is one barcode: the newlines were never really there.
+# The same class rule over the whole concatenation, and the statement's
+# 14-line document (70 cells) answers 16, its witness rrovbrgogryybvro.
+
+# A barcode split across lines keeps its part 1 price.
+law p2_newlines_never_mattered:
+  {D.part2("?r\nv\n") == 2 : U32}
+
+# Three lines, one rgb period underneath.
+law p2_three_lines_one_rgb:
+  {D.part2("rg\nb\nrgbr\n") == 3 : U32}
+
+# The statement's document, end to end: 70 cells, 16 instructions.
+law p2_the_statement_answers_sixteen:
+  {D.part2("rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n") == 16 : U32}
+
+# The forked twin answers the same - 16 windows over 70 candidates, so
+# this law also hits the over-forked empty ones wrapping to none.
+law p2_the_forked_walker_agrees:
+  {D.part2.parallel("rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n") == 16 : U32}

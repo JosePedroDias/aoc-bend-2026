@@ -82,3 +82,18 @@ recursive code.
     (Found while writing d03: a `get.at` fast path that threaded the
     array's own capacity through the loops died at build; the probes
     are gone, the fact stays.)
+
+13. **A fork reads its shared value twice, so the shared value must be
+    Data.** Two sibling recursive calls in one body — the shape of
+    parallel divide-and-conquer — each take the shared input, and a
+    value read twice needs `+`, which is Data-only (dos and don'ts 23).
+    Arrays and affine lists are Types: they cannot fan out, and
+    `Array.clone`'s (original, copy) pair does not help, since both
+    children still need the value in the one body. The Data side can:
+    thread the document string (`+s`) through the tree and let every
+    branch rebuild its own array — the entry fee is one fill per leaf.
+    Verified with d04's forked twin (`range.tree`): the runtime does
+    run the sibling subtrees concurrently, and the fee is real — deep
+    forks pay their fills visibly while the scan they buy never grows.
+    Forks pay where per-branch work dwarfs the rebuild; measure before
+    forking (d04/README.md has the tables).

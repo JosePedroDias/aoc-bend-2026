@@ -10,6 +10,16 @@ When using Bend:
   checked through any day's gate)
 - parallelize the code whenever possible
 
+Puzzle privacy (AoC etiquette, learned the hard way on d04):
+- the real puzzle input and either part's answer to it never enter a
+  committed file — not in code comments, day READMEs, intros or laws.
+  `d*/input.txt` stays gitignored, the answers go to the submission box
+  alone, and input-derived facts (line counts, total lengths, cell
+  totals) count as the input. Only the published statement samples —
+  the `sample*.txt` files and laws over their literal strings — may be
+  committed. Timings measured on the input are fine: they identify
+  nothing.
+
 The `guide/` folder is this repo's verified reference library — prefer its
 patterns over inventing new I/O shapes:
 

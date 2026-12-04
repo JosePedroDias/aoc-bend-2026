@@ -458,3 +458,12 @@ wants a plain let (`kept : Array<U32> = ...`), and only a many-read
 and the `+cp` in the pattern above passes for the same reason.
 (Found while writing d04's `pass.second`; the plain-let shape is
 verified there.)
+
+The same rule bites one level up: a `+` binder over an **affine list**
+is refused the same way, because `List<&1, _>` is a Type — only a
+reusable `List<&2, _>` is Data (verified both ways in d04: `+bs :
+List<&2, String>` in its part 1 passes, `+args : List<String>` in its
+bench main is refused with the message above). For the affine args list
+the fix is not `+` at all: walk it once, by pattern, and take both
+pieces from the single traversal (`inputs.of` in d04/bench.bend).
+(Found while writing d04's bench.)

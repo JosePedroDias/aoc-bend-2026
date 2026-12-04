@@ -36,9 +36,10 @@ I prepared an abstract set of drawing tools I expect to need to understand futur
 - d01 - the agent did this all this day, unfortunately.
 - d02 - this time i was able to create 90% of part 1's type and functions, with some back and forth. part 2 was fully AI authored.
 - d03 - did the analysis, which to be fair is pretty simple today. the code is all AI today.
-- d04 - part 1 only so far: the analysis was mine (the shortest repeating
-  instruction list per line), the agent filled in the subtleties and wrote
-  the code.
+- d04 - the analysis was mine for part 1 (the shortest repeating
+  instruction list per line); the agent filled in the subtleties and wrote
+  all the code. part 2 was agent-only, including the parallel-vs-sequential
+  experiment we asked for (the fork loses; the numbers are in d04/README.md).
 
 ## Commands
 

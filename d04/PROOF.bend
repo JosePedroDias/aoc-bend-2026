@@ -45,3 +45,17 @@ def L.empty_lines_are_not_barcodes():
 
 def L.an_empty_input_costs_nothing():
   {==}
+
+# --- part 2 -----------------------------------------------------------------
+
+def L.p2_newlines_never_mattered():
+  {==}
+
+def L.p2_three_lines_one_rgb():
+  {==}
+
+def L.p2_the_statement_answers_sixteen():
+  {==}
+
+def L.p2_the_forked_walker_agrees():
+  {==}
