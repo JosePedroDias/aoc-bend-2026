@@ -89,3 +89,31 @@ law p2_the_statement_answers_sixteen:
 # this law also hits the over-forked empty ones wrapping to none.
 law p2_the_forked_walker_agrees:
   {D.part2.parallel("rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n") == 16 : U32}
+
+# --- the floor: the lines' costs bound the document's -------------------------
+#
+# A period that reproduces the document reproduces every line - a
+# line is a contiguous chunk of it, its residue classes mod k inside
+# the document's - so cost(line) <= cost(document), and the greatest
+# per-line cost is a floor no candidate can pass below. The floored
+# twin (part2.floored) scans from there; measured on the input the
+# floor skips only cheap deaths, so the shipped part 2 keeps scanning
+# from k = 1 (d04/README.md), and the twin stays as the floor's
+# witness.
+
+# The statement's dearest line: yy?v?o, whose k=3, 4 and 5 each
+# clash (y against v, then y against o twice) - six.
+law p2_the_dearest_line_costs_six:
+  {D.lines.max("rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n") == 6 : U32}
+
+# The floor is sound end to end: the scan started at the lines'
+# maximum still answers the statement's 16.
+law p2_the_lines_floor_the_scan:
+  {D.part2.floored("rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n") == 16 : U32}
+
+# The floor may sit exactly on the answer: one line, three distinct
+# colors - the floor is 3, the answer is 3, and the scan from 3 still
+# finds it. A floor above the answer would skip past it; this is the
+# tight edge of the claim that it cannot.
+law p2_the_floor_may_be_the_answer:
+  {D.part2.floored("rov\n") == 3 : U32}

@@ -127,6 +127,30 @@ depth 12 — but that concurrency is spent rebuilding what the
 sequential walker fills once. Forks pay where per-branch work dwarfs
 the rebuild; measure before forking. The sequential walker ships.
 
+## The floored twin, measured
+
+`part2.floored` starts the same scan at a floor instead of k = 1.
+Any instruction list that reproduces the document reproduces every
+line — a line is a contiguous chunk of it, its residue classes mod k
+sitting inside the document's — so cost(line) ≤ cost(document) for
+every line, and the greatest per-line cost (`lines.max`, part 1's
+own fold maxed instead of summed) is a floor no candidate can pass
+below. The floor is free to compute: part 1's fold walks every
+line's cost anyway.
+
+Measured on the input, there is nothing to collect. Single runs put
+the shipped scan at 0.27 s and the floored one at 0.30 s (interpreted
+— the same startup-dominated band as the tables' 0.18–0.20 s medians
+of 3), and the gap is the line-cost fold the floored run carries for
+its floor — the same fold part 1 pays anyway — minus a handful of
+skipped candidate deaths too cheap to feel: bad candidates die in
+their first class or two, the measurement that already removed the
+early stop. The shipped part 2 keeps scanning from k = 1; the twin
+stays as the lemma's witness, its soundness pinned by three laws —
+the statement's dearest line costs six, the floored scan still
+answers the statement's 16, and the floor may sit exactly on the
+answer without skipping past it.
+
 ## Time and memory, measured
 
 The day as shipped, apart from the experiment above: `run.bend`
@@ -155,8 +179,8 @@ bend d04/run.bend -o d04/run && /usr/bin/time -l ./d04/run d04/input.txt
 
 ## Files
 
-- `run.bend` — both parts, part 2's forked twin beside them
-- `LAWS.bend` / `PROOF.bend` — the gate: seventeen laws, both parts
+- `run.bend` — both parts, part 2's forked and floored twins beside them
+- `LAWS.bend` / `PROOF.bend` — the gate: twenty laws, both parts
 - `sample.txt` — the statement's six barcodes (16)
 - `sample_p2.txt` — the statement's 14-line document (16)
 - `bench.bend` — the race: `seq` / `par` / a fork depth / both
@@ -164,7 +188,7 @@ bend d04/run.bend -o d04/run && /usr/bin/time -l ./d04/run d04/input.txt
 ## Commands
 
 ```sh
-bend d04/PROOF.bend                      # the day's gate: the seventeen laws
+bend d04/PROOF.bend                      # the day's gate: the twenty laws
 bend d04/run.bend                        # the part 1 sample (the default)
 bend d04/run.bend d04/sample_p2.txt      # the part 2 sample
 bend d04/run.bend d04/input.txt          # the real input, both parts

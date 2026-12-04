@@ -59,3 +59,12 @@ def L.p2_the_statement_answers_sixteen():
 
 def L.p2_the_forked_walker_agrees():
   {==}
+
+def L.p2_the_dearest_line_costs_six():
+  {==}
+
+def L.p2_the_lines_floor_the_scan():
+  {==}
+
+def L.p2_the_floor_may_be_the_answer():
+  {==}

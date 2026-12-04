@@ -41,6 +41,12 @@ import ../helpers.bend as H
 # joining ordered ranges by keeping the left's passer. d04/bench.bend
 # races the two walkers and turns the fork-depth knob.
 #
+# the floored twin (part2.floored): cost(line) <= cost(document) - a
+# period that reproduces the document reproduces every line - so the
+# greatest per-line cost floors the candidate scan and the twin starts
+# there. Measured (d04/README.md), the input cannot feel it; the twin
+# stays as the witness its laws pin.
+#
 #   bend d04/run.bend
 #   bend d04/run.bend d04/input.txt
 #
@@ -305,6 +311,52 @@ def part2(+s: String) -> U32:
   +n : U32 = cells.of(s, 0)
   depth : Nat = array.depth(n)
   best.of(period2.walk(U32.to_nat(n), (doc.fill(s, [0 : U32^depth], 0), 0), n, 1))
+
+# ---- part 2's floored twin: the same scan, started at the floor ---------------
+#
+# cost(line) <= cost(document) for every line: a period that
+# reproduces the document reproduces every line - a line is a
+# contiguous chunk of it, its residue classes mod k sitting inside
+# the document's - so the greatest per-line cost is a floor no
+# candidate below can pass, and part 1's fold pays for it anyway
+# (lines.max: part 1's own walk, maxed instead of summed). Measured
+# (d04/README.md), the input cannot feel the floor - the candidates
+# it skips die in their first class or two, the same cheap deaths the
+# missing early stop was priced against - so the shipped part 2 keeps
+# scanning from k = 1; the twin stays as the witness the laws pin.
+
+def max.step(mx: U32, h: String) -> U32:
+  # the foldl step: one line's cost against the max so far - plain
+  # arguments only, a ~f callback cannot carry + (guide/dos_and_donts.md, 22)
+  U32.max(mx, line.cost(h))
+
+def lines.max(s: String) -> U32:
+  # the greatest per-line cost: part 1's own walk, maxed instead of
+  # summed - the floor part 2's scan may start from
+  List.foldl(~&2, ~String, ~U32, ~max.step, barcodes.of(s), 0)
+
+def floor.scan(s: String, +n: U32, +lo: U32) -> U32:
+  # the shipped scan's candidates, from the floor up (n >= 1): the
+  # floor is at least 1 and at most n, a line's cost never exceeding
+  # its own length
+  +start : U32 = Bool.pick(U32, U32.is_lt(1, lo), lo, 1)
+  depth : Nat = array.depth(n)
+  best.of(period2.walk(U32.to_nat(((n - start : U32) + 1 : U32)),
+    (doc.fill(s, [0 : U32^depth], 0), 0), n, start))
+
+def floor.pick(+s: String, lo: U32, empty: Bool) -> U32:
+  # the empty document costs nothing without a scan; any other scans
+  # from the floor up
+  match empty:
+    case True{}:
+      0
+    case False{}:
+      floor.scan(s, cells.of(s, 0), lo)
+
+def part2.floored(+s: String) -> U32:
+  # the shipped scan, floored at the greatest per-line cost - the
+  # twin the laws pin, not the walker the day ships
+  floor.pick(s, lines.max(s), U32.is_eq(cells.of(s, 0), 0))
 
 # ---- part 2's forked twin: the same scan, run wide ----------------------------
 #
