@@ -550,7 +550,12 @@ def main() -> IO(Unit):
 Parsing helpers in Base that matter for puzzles: `String.lines`, `String.split`
 (on one `Char`), `String.trim`/`trim_start`/`trim_end`, `String.take`/`drop`,
 `U32.read` (a `Maybe`; no sign support — negate yourself), `Char.is_digit`,
-`Char.to_u32`. For the puzzle's compute-heavy part, remember the parallel call
+`Char.to_u32`. The rest of the string kit is rolled as runnable checks in
+`guide/examples/strings.bend` — those, plus `String.contains`/
+`starts_with`/`ends_with` (a whole `String` pattern, not one `Char`),
+`String.get` (a `Maybe`), `String.to_upper`/`to_lower`,
+`String.append`/`repeat`/`join`, `Char.show`/`Char.from_u32` and `U32.show`.
+For the puzzle's compute-heavy part, remember the parallel call
 `a b = f(x) g(y)` and `f!(x)` for the GPU — see `bend guide`.
 
 ## 14. Gotchas (each one hit and verified)

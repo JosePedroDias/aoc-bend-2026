@@ -57,7 +57,15 @@ shallow ones. All of these are verified:
     case (f, Done{SNil{}}):          # pair + Result + empty String
     case (s, Fail{((code, msg), rest)}):   # error pair inside Fail
     case Done{(status, (out, err))}: # triple inside Done
+    case SCon{'[', t}:               # a Char literal inside a String's head
+    case SCon{'o', SCon{'c', SCon{'t', SCon{']', SNil{}}}}}:
+                                     # a whole word, literals all the way down
 ```
+
+Char literals nest inside constructor patterns like any literal — a
+word's whole shape can match in one pattern. d05's button words parse
+that way: `[oct]` and `[bksp]` in `btn.first`, `[A->B]` in
+`btn.digit.go`.
 
 ### 5. Match several scrutinees at once, comma-separated
 

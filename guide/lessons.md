@@ -15,7 +15,12 @@ recursive code.
 2. Reuse comes from `+` on PARAMETERS. Matching a `+` parameter makes
    its pattern binders reusable: `def f(+depth: Nat, ...)` then
    `case 1n+p:` may use `p` in several recursive calls. A plain
-   parameter's binder is affine (consumed more than once).
+   parameter's binder is affine (consumed more than once). A `+`
+   parameter also survives being the scrutinee itself: match it, then
+   read the original name again in the case body — `def
+   bksp.fin(+t: String)` matching `t` and answering `String.reverse(t)`
+   typechecks and runs. (Found while writing d05's [bksp]; the probe
+   is reverted, the fact stays.)
 
 3. `+` binders also work inside constructor patterns: `case Con{+c, t}:`
    when the field is read more than once. Do not put `+` through nested
