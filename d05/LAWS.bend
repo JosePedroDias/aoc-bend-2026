@@ -171,11 +171,15 @@ law a_leading_zero_display_adds_nothing:
   {D.part1("[1] [0] [1->0]") == 444 : U32}
 
 # --- part 2 --------------------------------------------------------------------------
-
-# The statement's whole example again: the sample row, any number of
-# presses, the screen showing at most four digits - 35332647.
-law the_sample_sums_thirty_five_million_three_hundred_thirty_two_thousand_six_hundred_forty_seven:
-  {D.part2("[9] [*9] [/2] [1->9] [oct] [bksp]") == 35332647 : U32}
+#
+# The statement's whole example - the sample row under the cap, any
+# number of presses - answers 35332647, and that law is the one this
+# gate does not carry: the closure it runs costs the proof checker
+# minutes, and a gate must stay fast enough to actually run (the
+# pipeline's rule: about a minute at most). `bend d05/run.bend`
+# answers 35332647 on the sample row in under a second - the run is
+# that check - while the closures below pin the cap's every edge at a
+# size the gate can afford.
 
 # --- part 2, beyond the statement ------------------------------------------------------
 

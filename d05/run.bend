@@ -429,7 +429,7 @@ def p2.admit.count(sum: U32, next: List<&2, String>, +v: U32, r: String,
       (ds, (Set.add(vs, U32.show(v)), ((sum + v : U32), Con{r, next})))
 
 def p2.admit.summed(sum: U32, next: List<&2, String>, v: U32, r: String,
-  ds: Set(), vs: Set(), got: Set() & Bool) -> Set() & Set() & U32 & List<&2, String>:
+  ds: Set(), got: Set() & Bool) -> Set() & Set() & U32 & List<&2, String>:
   # the value set beside whether the value sits in it - the sum wants
   # the opposite, fresh
   match got:
@@ -437,18 +437,20 @@ def p2.admit.summed(sum: U32, next: List<&2, String>, v: U32, r: String,
       p2.admit.count(sum, next, v, r, ds, vs2, Bool.not(present))
 
 def p2.admit.got(rest: U32 & List<&2, String>, v: U32, r: String, ds: Set(),
-  vs: Set(), got: Set() & Bool) -> Set() & Set() & U32 & List<&2, String>:
+  got: Set() & Bool) -> Set() & Set() & U32 & List<&2, String>:
   # the value set beside its verdict, the sum and level still packed
   match rest:
     case (sum, next):
-      p2.admit.summed(sum, next, v, r, ds, vs, got)
+      p2.admit.summed(sum, next, v, r, ds, got)
 
 def p2.admit.value(rest: Set() & U32 & List<&2, String>, +v: U32, r: String,
   ds: Set()) -> Set() & Set() & U32 & List<&2, String>:
-  # the display joined its set; its value may still be new to the sum
+  # the display joined its set; its value may still be new to the sum.
+  # The set rides inside has's answer pair - reading it twice would
+  # need +, and + is a copy: the whole tree, at every admission
   match rest:
-    case (+vs, rest2):
-      p2.admit.got(rest2, v, r, ds, vs, Set.has(vs, U32.show(v)))
+    case (vs, rest2):
+      p2.admit.got(rest2, v, r, ds, Set.has(vs, U32.show(v)))
 
 def p2.admit.fresh(rest: Set() & U32 & List<&2, String>, v: U32, +r: String,
   ds: Set(), fresh: Bool) -> Set() & Set() & U32 & List<&2, String>:
@@ -542,16 +544,27 @@ def p2.frontier(+btns: List<&2, Btn>, front: List<&2, String>,
 def p2.round(fuel: Nat, st: Set() & Set() & U32 & List<&2, String>,
   +btns: List<&2, Btn>) -> U32:
   # the closure, one level per fuel: each level presses its frontier
-  # and offers the answers to the sets; the levels past the fixpoint
-  # press nothing (an empty frontier walks to itself), so the fuel
-  # need only outlast the levels that admit - at most the 11110 digit
-  # strings four digits spell, one new display per live level at
-  # worst
+  # and offers the answers to the sets; an empty frontier is the
+  # fixpoint, its sum the answer, and the fuel need only outlast the
+  # levels that admit - at most the 11110 digit strings four digits
+  # spell, one new display per live level at worst. The state unpacks
+  # in stages so the frontier can be matched and rebuilt from its
+  # own pieces - a + binder cannot sit in a nested tuple pattern (dos
+  # and don'ts 19)
   match fuel st:
     case 0n, (_, (_, (sum, _))):
-      sum                      # the closure's sum, complete
-    case 1n+p, (ds, (vs, (sum, front))):
-      p2.round(p, p2.frontier(btns, front, (ds, (vs, (sum, Nil{})))), btns)
+      sum                # dead: the fixpoint arrives with fuel to spare
+    case 1n+p, (ds, rest):
+      match rest:
+        case (vs, rest2):
+          match rest2:
+            case (sum, front):
+              match front:
+                case Nil{}:
+                  sum          # the level before admitted nothing: the fixpoint
+                case Con{h, t}:
+                  p2.round(p,
+                    p2.frontier(btns, Con{h, t}, (ds, (vs, (sum, Nil{})))), btns)
 
 def part2(s: String) -> U32:
   # every display any number of presses reaches - the screen showing

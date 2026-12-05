@@ -2,13 +2,13 @@
 
 Trying to exercise and eventually learn some [Bend 2](https://bend-lang.com/).
 
-It is unlikely that I'll be able to do the full advent and I'm unsure how many
-day's solutions I'll submitted unassisted by AI (I'll report in a section below).
-May still be still useful to see how human-readable solutions are,
-which proofs can be set in place and the overall performance of bend.
+I mainly guide the agent, both in structure and goals.
+One relevant part of the project is to identify the language Base, document examples and pitfalls.
 
-Besides the solutions for the days I manage to exercise, there are also related proofs.  
-I prepared an abstract set of drawing tools I expect to need to understand future problems.
+AOC has proven to be a good exercise space, with different days requiring deeper dives on different
+facets of the language.
+
+The code has been created with Opencode driving GLM 5.3.
 
 ## Structure
 
@@ -31,15 +31,6 @@ I prepared an abstract set of drawing tools I expect to need to understand futur
   executed or typechecked with the installed bend.
 - `helpers.bend` - common functions I'll use on multiple days.
 
-## Status
-
-- d01 - the agent did this all this day, unfortunately.
-- d02 - this time i was able to create 90% of part 1's type and functions, with some back and forth. part 2 was fully AI authored.
-- d03 - did the analysis, which to be fair is pretty simple today. the code is all AI today.
-- d04 - the analysis was mine for part 1 (the shortest repeating
-  instruction list per line); the agent filled in the subtleties and wrote
-  all the code. part 2 was agent-only, including the parallel-vs-sequential
-  experiment we asked for (the fork loses; the numbers are in d04/README.md).
 
 ## Commands
 

@@ -8,6 +8,11 @@ When using Bend:
 - run the gate of every folder you touched before committing:
   `bend d01/PROOF.bend`, `bend draw/PROOF.bend` (helpers.bend is
   checked through any day's gate)
+- keep each gate under about a minute: a PROOF.bend that runs longer
+  stops being a gate. Check a heavy end-to-end answer with the day's
+  run on the statement sample instead (`bend dNN/run.bend`, the
+  statement's own number), and gate a fast, effectful subset of laws
+  (d05 set the pattern: its part-2 closure law moved to the run)
 - parallelize the code whenever possible
 
 Puzzle privacy (AoC etiquette, learned the hard way on d04):

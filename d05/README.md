@@ -106,28 +106,32 @@ all gated:
   (`reach.rounds`), then a bag that admits a value only when absent
   (`uniq.seen`/`uniq.add`), summed by a fold. The statement's
   twenty-two sample values are the gate's law.
-- **Part 2's closure** — the frontier search above, on the two Sets;
-  the fuel (11111 rounds) only has to outlast the rounds that admit,
-  an empty frontier walking to itself for free.
+- **Part 2's closure** — the frontier search above, on the two Sets,
+  stopping the moment a level admits nothing (the fixpoint; the fuel
+  only bounds the worst case). The statement's 35332647 is checked by
+  the run, not the gate — its closure costs the proof checker minutes,
+  and a gate must stay fast — so the gate carries the cap's small
+  closures instead: the append cap, the backspace round trip, a
+  swapped seed doubling into the mul cap, the zero-only rows.
 
 ## Time and memory, measured
 
-The day as shipped — part 1's three-round walk plus the parts the
-sample carries. Single runs beside the interpreted median of 3;
-compiled row is the steady state after its one-off build warm-up
-(d04's README pins that warm-up):
+The day as shipped, both parts. Interpreted rows are the median of 3;
+the compiled row is the steady state after its one-off build warm-up
+(d04's README pins the warm-up):
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d05/run.bend d05/input.txt` (interpreted) | 0.48 s | ~330 MB |
-| `./d05/run d05/input.txt` (compiled) | ~10 ms | 1.3 MB |
+| `bend d05/run.bend` (interpreted, the sample: 4268 / 35332647) | 0.77 s | — |
+| `bend d05/run.bend d05/input.txt` (interpreted) | 0.87 s | ~460 MB |
+| `./d05/run d05/input.txt` (compiled) | ~50 ms | 3.7 MB |
+| `bend d05/PROOF.bend` (the gate, 37 laws) | 6.5 s | — |
 
 The interpreted lane holds its ~117 MB print-only floor (d04's
-measurement) plus the reachable list's growth — a thousand
-duplicated entries by round three, each a cons of a short string —
-and runs ~300% CPU while it walks (the runtime forks the bag looks;
-d04 measured the same spread on its sequential walker). Re-take any
-time:
+measurement) plus both parts' state — part 1's reachable list and
+part 2's two crit-bit trees and frontier lists — and runs ~2.5× CPU
+while it walks. The gate sits well under the pipeline's one-minute
+rule. Re-take any time:
 
 ```sh
 /usr/bin/time -l bend d05/run.bend d05/input.txt
@@ -137,15 +141,17 @@ bend d05/run.bend -o d05/run && /usr/bin/time -l ./d05/run d05/input.txt
 ## Files
 
 - `run.bend` — the parse, the six presses, both parts' walks
-- `LAWS.bend` / `PROOF.bend` — the gate: thirty-eight laws over the
-  statement's examples, the string model, and both parts
+- `LAWS.bend` / `PROOF.bend` — the gate: thirty-seven fast laws over
+  the statement's examples, the string model, and both parts; the
+  statement's part-2 number rides the run instead (its closure is too
+  dear for a gate)
 - `sample.txt` — the statement's six buttons (4268 in three presses,
   35332647 under the cap)
 
 ## Commands
 
 ```sh
-bend d05/PROOF.bend                      # the day's gate: the thirty-eight laws
-bend d05/run.bend                        # the sample row (4268 / 35332647)
+bend d05/PROOF.bend                      # the day's gate: the thirty-seven laws, seconds
+bend d05/run.bend                        # the sample row (4268 / 35332647) - part 2's check
 bend d05/run.bend d05/input.txt          # the real input
 ```

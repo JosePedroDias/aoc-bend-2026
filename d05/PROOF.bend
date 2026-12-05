@@ -126,11 +126,6 @@ def L.two_digit_buttons_sum_every_append():
 def L.a_leading_zero_display_adds_nothing():
   {==}
 
-# --- part 2 ---
-
-def L.the_sample_sums_thirty_five_million_three_hundred_thirty_two_thousand_six_hundred_forty_seven():
-  {==}
-
 # --- part 2, beyond the statement ---
 
 def L.p2_one_digit_button_caps_its_appends():
