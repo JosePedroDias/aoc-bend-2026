@@ -16,12 +16,23 @@ import ../helpers.bend as H
 #   [oct]    the display becomes the value's octal digits
 #   [bksp]   the rightmost digit gone, a lone digit leaving 0
 #
-# Asked for: the sum of every number reachable in at most three
-# presses from 0. The parse (one Btn per word) and the six presses
-# stand under it; the walk on top grows the reachable set three
-# rounds - each round presses every display found so far and appends
-# the answers, duplicates and all - then counts each distinct value
-# once (a bag that admits a value only when absent) and sums it.
+# part 1 asked for the sum of every number reachable in at most
+# three presses from 0: the walk grows the reachable set three rounds
+# - each round presses every display found so far and appends the
+# answers, duplicates and all - then counts each distinct value once
+# (a bag that admits a value only when absent) and sums it.
+#
+# part 2 lifts the press budget but caps the screen: at most four
+# digits show, and a button whose result would run past them does
+# nothing. The display space is finite now - the digit strings of at
+# most four digits - so the reachable set closes: the closure walks
+# one frontier per round, offers every answer to two of Base's Sets
+# - one holding the displays (the digit strings themselves, so "0"
+# and "00" stay apart), one the values (each counted once, however
+# many displays spell it) - and the fuel need only outlast the
+# rounds that admit. The cap is a length check - and a multiplier
+# past four digits never presses at all: its product cannot show on
+# this screen, and on the zero display it was the 0 already there.
 #
 # The screen DISPLAYS digits, so the display is the digit string, not
 # its value - the statement says so twice. [0->8] on 0 answers 8: the
@@ -381,11 +392,174 @@ def part1(s: String) -> U32:
   List.foldl(~&2, ~U32, ~U32, ~sum.step,
     uniq.values(reach.rounds(3n, btns, Con{"0", Nil{}}), Nil{}), 0)
 
-# ---- part 2: locked ------------------------------------------------------------
+# ---- part 2: the closure under the four-digit cap --------------------------------
+#
+# Any number of presses, but the screen shows at most four digits: a
+# longer result means the button did nothing, the display standing
+# still. The state space is finite (11110 digit strings of at most
+# four digits), so a frontier-per-round search closes: press every
+# display the last round admitted, offer each answer to two of
+# Base's Sets, a round that admits nothing the end the fuel outruns
+# for free (an empty frontier walks to itself). A Set is a Map over
+# String keys - a crit-bit tree, one path per look, where an Array
+# would re-walk its whole tree on every get (guide/lessons.md, rule
+# 14) - and the keys here are the displays and values themselves:
+# the digit strings (so "0" and "00" fly different flags though
+# both are 0) and each value's decimal spelling. The cap is a length
+# check ahead of everything - and a multiplier past four digits
+# never presses at all: its product cannot show on this screen, and
+# on the zero display it was the 0 already there.
+
+def display.len(s: String, n: U32) -> U32:
+  # the display's digit count - the cap the screen enforces
+  match s:
+    case SNil{}:
+      n
+    case SCon{h, t}:
+      display.len(t, (n + 1 : U32))
+
+def p2.admit.count(sum: U32, next: List<&2, String>, +v: U32, r: String,
+  ds: Set(), vs: Set(), fresh: Bool) -> Set() & Set() & U32 & List<&2, String>:
+  # a new value joins its set and pays the sum; the display joins the
+  # next level either way
+  match fresh:
+    case False{}:
+      (ds, (vs, (sum, Con{r, next})))
+    case True{}:
+      (ds, (Set.add(vs, U32.show(v)), ((sum + v : U32), Con{r, next})))
+
+def p2.admit.summed(sum: U32, next: List<&2, String>, v: U32, r: String,
+  ds: Set(), vs: Set(), got: Set() & Bool) -> Set() & Set() & U32 & List<&2, String>:
+  # the value set beside whether the value sits in it - the sum wants
+  # the opposite, fresh
+  match got:
+    case (vs2, present):
+      p2.admit.count(sum, next, v, r, ds, vs2, Bool.not(present))
+
+def p2.admit.got(rest: U32 & List<&2, String>, v: U32, r: String, ds: Set(),
+  vs: Set(), got: Set() & Bool) -> Set() & Set() & U32 & List<&2, String>:
+  # the value set beside its verdict, the sum and level still packed
+  match rest:
+    case (sum, next):
+      p2.admit.summed(sum, next, v, r, ds, vs, got)
+
+def p2.admit.value(rest: Set() & U32 & List<&2, String>, +v: U32, r: String,
+  ds: Set()) -> Set() & Set() & U32 & List<&2, String>:
+  # the display joined its set; its value may still be new to the sum
+  match rest:
+    case (+vs, rest2):
+      p2.admit.got(rest2, v, r, ds, vs, Set.has(vs, U32.show(v)))
+
+def p2.admit.fresh(rest: Set() & U32 & List<&2, String>, v: U32, +r: String,
+  ds: Set(), fresh: Bool) -> Set() & Set() & U32 & List<&2, String>:
+  # a new display joins its set and goes on to its value; a seen one
+  # changes nothing
+  match fresh:
+    case False{}:
+      (ds, rest)
+    case True{}:
+      p2.admit.value(rest, v, r, Set.add(ds, r))
+
+def p2.admit.seen(rest: Set() & U32 & List<&2, String>, v: U32, r: String,
+  got: Set() & Bool) -> Set() & Set() & U32 & List<&2, String>:
+  # the display set beside whether the display sits in it - the walk
+  # wants the opposite, fresh
+  match got:
+    case (ds, present):
+      p2.admit.fresh(rest, v, r, ds, Bool.not(present))
+
+def p2.admit(st: Set() & Set() & U32 & List<&2, String>, v: U32,
+  +r: String) -> Set() & Set() & U32 & List<&2, String>:
+  # the display r (value v) joins the walk unless it already sits in
+  # the display set
+  match st:
+    case (ds, rest):
+      p2.admit.seen(rest, v, r, Set.has(ds, r))
+
+def p2.offer.fits(st: Set() & Set() & U32 & List<&2, String>, +r: String,
+  v: U32, fits: Bool) -> Set() & Set() & U32 & List<&2, String>:
+  # four digits or fewer show; a longer result means the button did
+  # nothing
+  match fits:
+    case True{}:
+      p2.admit(st, v, r)
+    case False{}:
+      st
+
+def p2.offer.len(st: Set() & Set() & U32 & List<&2, String>, +r: String,
+  +n: U32) -> Set() & Set() & U32 & List<&2, String>:
+  # the result's digit count beside the walk's state
+  p2.offer.fits(st, r, value.of(r), U32.is_le(n, 4))
+
+def p2.offer(st: Set() & Set() & U32 & List<&2, String>,
+  +r: String) -> Set() & Set() & U32 & List<&2, String>:
+  # the pressed display offered to the walk: the screen's digit count
+  # decides first
+  p2.offer.len(st, r, display.len(r, 0))
+
+def p2.mul.offer(st: Set() & Set() & U32 & List<&2, String>, d: String, a: U32,
+  small: Bool) -> Set() & Set() & U32 & List<&2, String>:
+  # a four-digit multiplier presses as ever; a bigger one was refused
+  # by the screen before the arithmetic could run - four digits times
+  # it runs past 9999, and on the zero display the product is the 0
+  # already there
+  match small:
+    case True{}:
+      p2.offer(st, press.step(d, Mul{a}))
+    case False{}:
+      st
+
+def p2.press.one(st: Set() & Set() & U32 & List<&2, String>, d: String,
+  +b: Btn) -> Set() & Set() & U32 & List<&2, String>:
+  # one button on the display; the + lets the wildcard case read the
+  # button its match just split (guide/lessons.md, rule 2)
+  match b:
+    case Mul{+a}:
+      p2.mul.offer(st, d, a, U32.is_le(a, 9999))
+    case _:
+      p2.offer(st, press.step(d, b))
+
+def p2.press.all(btns: List<&2, Btn>, +d: String,
+  st: Set() & Set() & U32 & List<&2, String>) -> Set() & Set() & U32 & List<&2, String>:
+  # every button pressed on the display, every answer offered; the
+  # display feeds every press, so +
+  match btns:
+    case Nil{}:
+      st
+    case Con{b, rest}:
+      p2.press.all(rest, d, p2.press.one(st, d, b))
+
+def p2.frontier(+btns: List<&2, Btn>, front: List<&2, String>,
+  st: Set() & Set() & U32 & List<&2, String>) -> Set() & Set() & U32 & List<&2, String>:
+  # the level's displays, each pressed by every button; the row feeds
+  # every display's level, so +
+  match front:
+    case Nil{}:
+      st
+    case Con{d, rest}:
+      p2.frontier(btns, rest, p2.press.all(btns, d, st))
+
+def p2.round(fuel: Nat, st: Set() & Set() & U32 & List<&2, String>,
+  +btns: List<&2, Btn>) -> U32:
+  # the closure, one level per fuel: each level presses its frontier
+  # and offers the answers to the sets; the levels past the fixpoint
+  # press nothing (an empty frontier walks to itself), so the fuel
+  # need only outlast the levels that admit - at most the 11110 digit
+  # strings four digits spell, one new display per live level at
+  # worst
+  match fuel st:
+    case 0n, (_, (_, (sum, _))):
+      sum                      # the closure's sum, complete
+    case 1n+p, (ds, (vs, (sum, front))):
+      p2.round(p, p2.frontier(btns, front, (ds, (vs, (sum, Nil{})))), btns)
 
 def part2(s: String) -> U32:
-  # TODO: part 2's statement unlocks once part 1's answer is in
-  42
+  # every display any number of presses reaches - the screen showing
+  # at most four digits, a longer result a button that did nothing -
+  # each distinct value once, summed: the seed offered to two empty
+  # sets, the closure walked, the sum it lands on
+  btns : List<&2, Btn> = btns.of(s)
+  p2.round(11111n, p2.offer((Set.new(), (Set.new(), (0, Nil{}))), "0"), btns)
 
 def main() -> IO(Unit):
   do IO<Unit>:

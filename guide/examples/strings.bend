@@ -44,6 +44,12 @@ import Base
 #   Char.show/     the one-char string; the codepoint pair ('0' is 48);
 #   to_u32/        is_digit over it
 #   from_u32/is_digit
+#   Set           Base's string-keyed set - a Map<&2, Unit> crit-bit
+#                  tree, one path per look (an Array would re-walk its
+#                  whole tree per get, lessons.md rule 14); has
+#                  answers the set beside its verdict, True present -
+#                  negate for fresh (d05's closure lives on two of
+#                  them); Map is the keyed shape beneath
 #
 #   bend guide/examples/strings.bend
 
@@ -90,9 +96,15 @@ def read.or_zero(got: Maybe<&2, U32>) -> U32:
     case None{}:
       0
 
+def set.has.got(got: Set() & Bool) -> Bool:
+  # Set.has's verdict - the set rides beside it (dos 2 again)
+  match got:
+    case (s, has):
+      has
+
 def kit.report(split_ok: Bool, trim_ok: Bool, slice_ok: Bool,
   search_ok: Bool, case_ok: Bool, build_ok: Bool, bridge_ok: Bool,
-  char_ok: Bool) -> IO(Unit):
+  char_ok: Bool, set_ok: Bool) -> IO(Unit):
   IO.print("\n- the kit -"
     ++ "\nString.split words, empties kept (join shows them): "
       ++ Bool.show(split_ok)
@@ -102,7 +114,8 @@ def kit.report(split_ok: Bool, trim_ok: Bool, slice_ok: Bool,
     ++ "\nto_upper/to_lower case: " ++ Bool.show(case_ok)
     ++ "\nappend/++/repeat/reverse build: " ++ Bool.show(build_ok)
     ++ "\nU32.read/U32.show bridge (no sign): " ++ Bool.show(bridge_ok)
-    ++ "\nChar.show/from_u32/to_u32/is_digit: " ++ Bool.show(char_ok))
+    ++ "\nChar.show/from_u32/to_u32/is_digit: " ++ Bool.show(char_ok)
+    ++ "\nSet over strings, has answers present: " ++ Bool.show(set_ok))
 
 def report(s: String, count: U32, kept: String, mine_ok: Bool,
   base_ok: Bool) -> IO(Unit):
@@ -141,6 +154,10 @@ def main() -> IO(Unit):
         String.eq(U32.show(1353), "1353")))
     char_ok : Bool = Bool.and(String.eq(Char.show(Char.from_u32(51)), "3"),
       Bool.and(U32.is_eq(Char.to_u32('0'), 48), Char.is_digit('3')))
+    set_ok : Bool = Bool.and(
+      set.has.got(Set.has(Set.from_list(String.split("one  two", ' ')), "two")),
+      Bool.not(set.has.got(Set.has(Set.from_list(String.split("one  two", ' ')),
+        "three"))))
     report(s, count, kept, mine_ok, base_ok)
     kit.report(split_ok, trim_ok, slice_ok, search_ok, case_ok, build_ok,
-      bridge_ok, char_ok)
+      bridge_ok, char_ok, set_ok)

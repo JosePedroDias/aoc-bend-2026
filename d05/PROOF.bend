@@ -125,3 +125,25 @@ def L.two_digit_buttons_sum_every_append():
 
 def L.a_leading_zero_display_adds_nothing():
   {==}
+
+# --- part 2 ---
+
+def L.the_sample_sums_thirty_five_million_three_hundred_thirty_two_thousand_six_hundred_forty_seven():
+  {==}
+
+# --- part 2, beyond the statement ---
+
+def L.p2_one_digit_button_caps_its_appends():
+  {==}
+
+def L.p2_the_backspace_walks_the_same_row():
+  {==}
+
+def L.p2_a_swapped_seed_doubles_to_the_cap():
+  {==}
+
+def L.p2_mul_alone_never_leaves_zero():
+  {==}
+
+def L.p2_no_buttons_sum_the_seed():
+  {==}

@@ -554,8 +554,12 @@ Parsing helpers in Base that matter for puzzles: `String.lines`, `String.split`
 `guide/examples/strings.bend` — those, plus `String.contains`/
 `starts_with`/`ends_with` (a whole `String` pattern, not one `Char`),
 `String.get` (a `Maybe`), `String.to_upper`/`to_lower`,
-`String.append`/`repeat`/`join`, `Char.show`/`Char.from_u32` and `U32.show`.
-For the puzzle's compute-heavy part, remember the parallel call
+`String.append`/`repeat`/`join`, `Char.show`/`Char.from_u32`, `U32.show`,
+and `Set` — Base's string-keyed set, a `Map<&2, Unit>` crit-bit tree;
+`Set.has` answers the set beside its verdict (`True` present), and it is
+the set to reach for where an `Array` of flags would re-walk its whole
+tree per read (guide/lessons.md, rule 14). For the puzzle's
+compute-heavy part, remember the parallel call
 `a b = f(x) g(y)` and `f!(x)` for the GPU — see `bend guide`.
 
 ## 14. Gotchas (each one hit and verified)

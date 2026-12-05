@@ -26,10 +26,11 @@ unusual:
 | `[bksp]` | drops the rightmost digit; a lone digit leaves `0` | `[bksp]` on `26` → `2` → `0` → `0` |
 
 Part 1 asks for the sum of every number reachable in **at most three
-presses** from `0` — the sample row's answer is 4268. Part 2 unlocks
-once part 1's answer is in; per AoC etiquette (AGENTS.md) neither the
-input nor either answer enters this repo — the statement samples and
-the laws over them are the committed record.
+presses** from `0` — the sample row's answer is 4268. Part 2 lifts the
+press budget but caps the screen at four digits — the same row's
+answer 35332647. Per AoC etiquette (AGENTS.md) neither the input nor
+either part's answer to it enters this repo — the statement samples
+and the laws over them are the committed record.
 
 ## The display is digits, not a number
 
@@ -57,10 +58,38 @@ value already reachable with none, and a fourth press never comes —
 but the model is the statement's, and part 2 has not shown its hand
 yet.
 
-## The build so far
+## --- Part Two ---
 
-`run.bend` holds the parse, the six presses, and part 1's reachability
-walk on top, all gated:
+Any number of presses now, but the screen can only display **at most
+four digits** — a button whose result would exceed them does nothing
+(the display stands still). The statement's sample row answers
+35332647 under the same six buttons.
+
+The cap's letter is the display's: *the screen shows at most four
+digits* — a value-keyed cap would let five characters show, which the
+statement forbids outright. The two readings only ever diverge on a
+leading-zero display five characters long (`[1->0]` then `[2]` on
+`"0123"`), which takes a swap-to-zero to build — no such row in the
+sample, and the walk is written to the statement's letter regardless.
+
+With the cap, the state space is finite — 11110 digit strings of at
+most four digits — so the reachable set **closes**: `part2` walks one
+frontier per round (press every display the last round admitted,
+offer every answer), a round that admits nothing the end. Two of
+Base's `Set`s hold the closure — a `Map` crit-bit tree over `String`
+keys, one path per look — one keyed by the displays themselves (the
+digit strings, so `"0"` and `"00"` stay apart), one by each value's
+decimal spelling (a display's value counts once, however many
+displays spell it). Two honest edges ride along: the key folds only
+after the length check (a long result's arithmetic could wrap), and a
+multiplier past four digits never presses at all — its product cannot
+show on this screen, and on the zero display it was the `0` already
+there.
+
+## The build
+
+`run.bend` holds the parse, the six presses, and both parts' walks,
+all gated:
 
 - **The parse** — `btns.of`: trim the row's ends, split on spaces,
   parse each word. Each button kind is one deep pattern
@@ -73,19 +102,13 @@ walk on top, all gated:
   reversals; the `+` scrutinee of `bksp.fin` is lessons.md rule 2's
   witness). `press.step` dispatches one button, `press.all` folds a
   row — the statement's `[9][oct][bksp]` spellings.
-- **The walk** (`part1`) — the reachable set grows one round per
-  press budget: each round presses every display found so far and
-  appends the answers to the set itself (`reach.rounds`), so after
-  three rounds the list holds every display three presses reach —
-  early displays re-pressed each round, duplicates and all, the
-  price of never carrying two lists. Then `uniq.values` walks the
-  displays into a bag that admits a value only when absent
-  (`uniq.seen`/`uniq.add`), and a fold sums it. The statement's
-  twenty-two sample values — including the `[bksp]`-on-`"0"` and
-  `[1->9]`-on-`"9"` edges — are the gate's law.
-
-What remains is part 2, whose statement unlocks once part 1's answer
-is in.
+- **Part 1's walk** — three rounds of press-everything-so-far
+  (`reach.rounds`), then a bag that admits a value only when absent
+  (`uniq.seen`/`uniq.add`), summed by a fold. The statement's
+  twenty-two sample values are the gate's law.
+- **Part 2's closure** — the frontier search above, on the two Sets;
+  the fuel (11111 rounds) only has to outlast the rounds that admit,
+  an empty frontier walking to itself for free.
 
 ## Time and memory, measured
 
@@ -113,16 +136,16 @@ bend d05/run.bend -o d05/run && /usr/bin/time -l ./d05/run d05/input.txt
 
 ## Files
 
-- `run.bend` — the parse, the six presses, part 1's walk; part 2
-  lands here once its statement unlocks
-- `LAWS.bend` / `PROOF.bend` — the gate: thirty-two laws over the
-  statement's examples, the string model, and part 1
-- `sample.txt` — the statement's six buttons (reachable sum 4268)
+- `run.bend` — the parse, the six presses, both parts' walks
+- `LAWS.bend` / `PROOF.bend` — the gate: thirty-eight laws over the
+  statement's examples, the string model, and both parts
+- `sample.txt` — the statement's six buttons (4268 in three presses,
+  35332647 under the cap)
 
 ## Commands
 
 ```sh
-bend d05/PROOF.bend                      # the day's gate: the thirty-two laws
-bend d05/run.bend                        # the sample row (part 1: 4268)
+bend d05/PROOF.bend                      # the day's gate: the thirty-eight laws
+bend d05/run.bend                        # the sample row (4268 / 35332647)
 bend d05/run.bend d05/input.txt          # the real input
 ```

@@ -102,3 +102,23 @@ recursive code.
     forks pay their fills visibly while the scan they buy never grows.
     Forks pay where per-branch work dwarfs the rebuild; measure before
     forking (d04/README.md has the tables).
+
+14. **Every `Array.get`/`Array.set` re-walks the whole tree.**
+    `Array.get` sizes the array first, and `Array.size` walks and
+    rebuilds every node — O(2^d) per call, set through the same door.
+    d04's 128-cell scratch arrays never felt it; d05's first part-2
+    sketch kept its flags in a depth-15 array (32768 cells) and the
+    gate ran minutes without finishing. A keyed set over Data wants
+    Base's `Set()` — a `Map<&2, Unit>` crit-bit tree over `String`
+    keys, one path per look, `has` answering the set beside its
+    verdict (`True` present — negate for fresh). (Found while writing
+    d05's part 2; the flag-array probe is reverted, the fact stays.)
+
+15. **An out-of-range `Array` index wraps silently — size the array,
+    not the writes.** `Array.get.at` masks the index with the
+    capacity minus one (`i and (n-1)`), so a set past the end lands
+    on `i mod 2^d`, no error on either lane (probe: cell 5 read 7
+    after a set at 69 on a 64-cell array). `[0 : U32^d]` holds exactly
+    2^d cells (probe: `[0 : U32^6n]` sizes 64), and d04's
+    `array.depth` answers the smallest such power of two (probe:
+    `array.depth(70)` is 7). (Same probe session as rule 14.)

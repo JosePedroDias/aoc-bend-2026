@@ -169,3 +169,37 @@ law two_digit_buttons_sum_every_append:
 # the display - "00" adds nothing.
 law a_leading_zero_display_adds_nothing:
   {D.part1("[1] [0] [1->0]") == 444 : U32}
+
+# --- part 2 --------------------------------------------------------------------------
+
+# The statement's whole example again: the sample row, any number of
+# presses, the screen showing at most four digits - 35332647.
+law the_sample_sums_thirty_five_million_three_hundred_thirty_two_thousand_six_hundred_forty_seven:
+  {D.part2("[9] [*9] [/2] [1->9] [oct] [bksp]") == 35332647 : U32}
+
+# --- part 2, beyond the statement ------------------------------------------------------
+
+# One digit button: the appends cap at four digits - 0, 9, 99, 999,
+# 9999, never a fifth 9.
+law p2_one_digit_button_caps_its_appends:
+  {D.part2("[9]") == 11106 : U32}
+
+# The backspace never escapes: the same five displays, appended and
+# walked back, the same sum.
+law p2_the_backspace_walks_the_same_row:
+  {D.part2("[9] [bksp]") == 11106 : U32}
+
+# A row that must swap its way off zero: [0->6] mints 6, the doubles
+# run 12, 24, ... 6144 - and 6144 doubled is the five-digit 12288 the
+# screen refuses - while the swap keeps meeting the 0 inside 3072
+# (3672). Fourteen displays, 23298.
+law p2_a_swapped_seed_doubles_to_the_cap:
+  {D.part2("[0->6] [*2]") == 23298 : U32}
+
+# Multiplication alone never leaves zero: the seed, and nothing.
+law p2_mul_alone_never_leaves_zero:
+  {D.part2("[*2]") == 0 : U32}
+
+# No buttons at all: the seed alone.
+law p2_no_buttons_sum_the_seed:
+  {D.part2("") == 0 : U32}

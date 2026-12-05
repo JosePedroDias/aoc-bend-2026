@@ -46,8 +46,9 @@ patterns over inventing new I/O shapes:
     collect), with `String.to_list`/`from_list` as the bridge to the
     whole List kit; and Base's own string kit rolled as runnable
     checks — split/trim, take/drop/get, the searches, the case pair,
-    append/repeat/join, and the number bridge `U32.read`/`U32.show`
-    with the Char kit.
+    append/repeat/join, the number bridge `U32.read`/`U32.show` with
+    the Char kit, and `Set` (the string-keyed crit-bit tree d05's
+    closure lives on).
   - `files.bend` — every `File.*` effect plus the helper kit.
   - `concurrency.bend` — `IO.fork`/`join`/`spawn`/`within` and `Chan.*`.
   - `process.bend` — `Process.run`, `IO.args_bytes`, `IO.pass`, `IO.pure`.
