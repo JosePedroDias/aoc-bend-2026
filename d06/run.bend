@@ -375,7 +375,12 @@ def bfs.round(fuel: Nat, +depth: U32, st: Map<&2, List<&2, U32>> & Set() & Map<&
                   dists  # the level before admitted nothing: the fixpoint
                 case Con{h, t}:
                   bfs.round(p, (depth + 1 : U32),
-                    bfs.walk(Con{h, t}, (depth + 1 : U32), (adj, (visited, (dists, Nil{})))))def dists.of(+s: String) -> Map<&2, U32>:
+                    bfs.walk(Con{h, t}, (depth + 1 : U32), (adj, (visited, (dists, Nil{})))))def dists.walk(adj: Map<&2, List<&2, U32>>, cs: List<&2, U32>) -> Map<&2, U32>:
+  # the multi-source walk out of a seed list, the adjacency riding
+  # inside the state
+  bfs.round(4096n, 0, seeds.of(cs, (adj, (Set.new(), (Map.new(&2, U32), Nil{})))))
+
+def dists.of(+s: String) -> Map<&2, U32>:
   # the multi-source walk out of the corners: every light's distance
   # to its nearest corner; the text feeds both the adjacency and the
   # corner walk, so +
@@ -434,14 +439,280 @@ def part1(s: String) -> U32:
   # the id of the light exactly in the middle of the grid
   part1.of(Map.to_list(&2, U32, dists.of(s)))
 
-def part2(s: String) -> U32:
-  # TODO: the statement's part 2
-  42
+# ---- part 2: the orientation -------------------------------------------------------
+#
+# The statement pins lights 1, 2 and 3 at given coordinates and asks
+# for light 2026's. Distances in a grid are Manhattan distances, so a
+# light's cell sits on a diamond around each anchor - but the three
+# diamonds can meet in a whole segment (they do for this input's
+# target), and the grid's own structure settles what the diamonds
+# cannot: the four corner LIGHTS must sit at the grid square's
+# corners, each at its anchor distances and its distance to the
+# target. The search walks anchor 1's diamond row by row, and every
+# candidate cell is checked against every placement of the grid
+# square that the anchors allow - a cell survives when some placement
+# takes it and all four corners are claimed.
+
+type Rec is Data:
+  # one corner light's distances: to the three anchors, and to the target
+  Rec{d1: U32, d2: U32, d3: U32, dt: U32}
+
+def u32.diff.le(a: U32, b: U32, le: Bool) -> U32:
+  # the smaller subtracted from the bigger
+  match le:
+    case True{}:
+      (b - a : U32)
+    case False{}:
+      (a - b : U32)
+
+def u32.diff(+a: U32, +b: U32) -> U32:
+  # |a - b|, computed once, read by both orders
+  u32.diff.le(a, b, U32.is_le(a, b))
+
+def manhattan(+r: U32, +c: U32, ar: U32, ac: U32) -> U32:
+  # the grid's own distance between two cells
+  (u32.diff(r, ar) + u32.diff(c, ac) : U32)
+
+def u32.max.if(a: U32, b: U32, le: Bool) -> U32:
+  match le:
+    case True{}:
+      b
+    case False{}:
+      a
+
+def u32.max(+a: U32, +b: U32) -> U32:
+  u32.max.if(a, b, U32.is_le(a, b))
+
+def u32.min.if(a: U32, b: U32, le: Bool) -> U32:
+  match le:
+    case True{}:
+      a
+    case False{}:
+      b
+
+def u32.min(+a: U32, +b: U32) -> U32:
+  u32.min.if(a, b, U32.is_le(a, b))
+
+def p2.range.if(le: Bool, +lo: U32, hi: U32) -> U32:
+  # how many placements the [lo, hi] range holds; an empty one none
+  match le:
+    case True{}:
+      ((hi - lo) + 1 : U32)
+    case False{}:
+      0
+
+def p2.range(+lo: U32, +hi: U32) -> U32:
+  # how many placements the [lo, hi] range holds; an empty one none
+  p2.range.if(U32.is_le(lo, hi), lo, hi)
+
+def dists.of.light(s: String, seed: U32) -> Map<&2, U32>:
+  # the walk out of one seed light
+  dists.walk(adj.of(s), Con{seed, Nil{}})
+
+def dist.of.light(s: String, seed: U32, target: U32) -> U32:
+  # the graph distance between two lights
+  dist.got(Map.get(U32, 0, dists.of.light(s, seed), U32.show(target)))
+
+def span.max.go(kvs: List<&2, +Sigma<String, _ => U32>>, m: U32) -> U32:
+  # the distance map's list walked, the deepest distance kept
+  match kvs:
+    case Nil{}:
+      m
+    case Con{(_, d), t}:
+      span.max.go(t, u32.max(m, d))
+
+def span.of.got(kvs: List<&2, +Sigma<String, _ => U32>>) -> U32:
+  # the deepest distance from the center: the square's span, for the
+  # center's farthest lights are the corners themselves
+  span.max.go(kvs, 0)
+
+def span.of(+s: String) -> U32:
+  # the grid square's side minus one: the middle light's own walk,
+  # its deepest distance doubled
+  span.of.got(Map.to_list(&2, U32, dists.of.light(s, part1(s))))
+
+def p2.rec.fin(d1: U32, d2: U32, d3: U32, dt: U32) -> Rec:
+  Rec{d1, d2, d3, dt}
+
+def p2.rec.g3(got: Map<&2, U32> & U32, d1: U32, d2: U32, t: U32) -> Rec:
+  # the third anchor's get beside the map it came from: the target's
+  # distance reads what is left
+  match got:
+    case (dists, d3):
+      p2.rec.fin(d1, d2, d3, dist.got(Map.get(U32, 0, dists, U32.show(t))))
+
+def p2.rec.g2(got: Map<&2, U32> & U32, d1: U32, t: U32) -> Rec:
+  match got:
+    case (dists, d2):
+      p2.rec.g3(Map.get(U32, 0, dists, "3"), d1, d2, t)
+
+def p2.rec.g1(got: Map<&2, U32> & U32, t: U32) -> Rec:
+  match got:
+    case (dists, d1):
+      p2.rec.g2(Map.get(U32, 0, dists, "2"), d1, t)
+
+def p2.rec.of(dists: Map<&2, U32>, t: U32) -> Rec:
+  # one corner light's record: its distances to the three anchors and
+  # to the target
+  p2.rec.g1(Map.get(U32, 0, dists, "1"), t)
+
+def p2.records.keep(cs: List<&2, U32>, +s: String, +t: U32, acc: List<&2, Rec>) -> List<&2, Rec>:
+  # every corner light's record onto the bag
+  match cs:
+    case Nil{}:
+      acc
+    case Con{c, rest}:
+      p2.records.keep(rest, s, t, Con{p2.rec.of(dists.of.light(s, c), t), acc})
+
+def p2.records.of(+s: String, t: U32) -> List<&2, Rec>:
+  p2.records.keep(corners.of(s), s, t, Nil{})
+
+def p2.rec.check(rec: Rec, +qr: U32, +qc: U32, +pr: U32, +pc: U32, a1r: U32, a1c: U32, a2r: U32, a2c: U32, a3r: U32, a3c: U32) -> Bool:
+  # a corner light claims the square corner (qr, qc): its anchor
+  # distances and its distance to the target must all match the cell's
+  match rec:
+    case Rec{+d1, +d2, +d3, +dt}:
+      Bool.and(U32.is_eq(manhattan(qr, qc, a1r, a1c), d1),
+        Bool.and(U32.is_eq(manhattan(qr, qc, a2r, a2c), d2),
+          Bool.and(U32.is_eq(manhattan(qr, qc, a3r, a3c), d3),
+            U32.is_eq(manhattan(qr, qc, pr, pc), dt))))
+
+def p2.corner.fold(recs: List<&2, Rec>, +qr: U32, +qc: U32, +pr: U32, +pc: U32, +a1r: U32, +a1c: U32, +a2r: U32, +a2c: U32, +a3r: U32, +a3c: U32) -> Bool:
+  # some corner light claims this square corner: an OR-fold, every
+  # record checked, the truth of any one enough
+  match recs:
+    case Nil{}:
+      False{}
+    case Con{h, t}:
+      Bool.or(p2.rec.check(h, qr, qc, pr, pc, a1r, a1c, a2r, a2c, a3r, a3c),
+        p2.corner.fold(t, qr, qc, pr, pc, a1r, a1c, a2r, a2c, a3r, a3c))
+
+def p2.square.check(+r: U32, +c: U32, +x0: U32, +y0: U32, +span: U32, +recs: List<&2, Rec>, +a1r: U32, +a1c: U32, +a2r: U32, +a2c: U32, +a3r: U32, +a3c: U32) -> Bool:
+  # the square placed at (x0, y0): the candidate inside it, and all
+  # four corners claimed by corner lights
+  Bool.and(Bool.and(U32.is_le(x0, r), U32.is_le(r, (x0 + span : U32))),
+    Bool.and(Bool.and(U32.is_le(y0, c), U32.is_le(c, (y0 + span : U32))),
+      Bool.and(p2.corner.fold(recs, x0, y0, r, c, a1r, a1c, a2r, a2c, a3r, a3c),
+        Bool.and(p2.corner.fold(recs, (x0 + span : U32), y0, r, c, a1r, a1c, a2r, a2c, a3r, a3c),
+          Bool.and(p2.corner.fold(recs, x0, (y0 + span : U32), r, c, a1r, a1c, a2r, a2c, a3r, a3c),
+            p2.corner.fold(recs, (x0 + span : U32), (y0 + span : U32), r, c, a1r, a1c, a2r, a2c, a3r, a3c))))))
+
+def p2.place.at(+i: U32, +r: U32, +c: U32, x0lo: U32, y0lo: U32, +ny: U32, span: U32, +recs: List<&2, Rec>, +a1r: U32, +a1c: U32, +a2r: U32, +a2c: U32, +a3r: U32, +a3c: U32) -> Bool:
+  # the i-th placement's square checked
+  p2.square.check(r, c, (x0lo + U32.div(i, ny) : U32), (y0lo + U32.mod(i, ny) : U32), span, recs, a1r, a1c, a2r, a2c, a3r, a3c)
+
+def p2.place.fold(fuel: Nat, +i: U32, +r: U32, +c: U32, +x0lo: U32, +y0lo: U32, +ny: U32, +span: U32, +recs: List<&2, Rec>, +a1r: U32, +a1c: U32, +a2r: U32, +a2c: U32, +a3r: U32, +a3c: U32) -> Bool:
+  # some placement takes this candidate: an OR-fold over placements
+  match fuel:
+    case 0n:
+      False{}
+    case 1n+p:
+      Bool.or(p2.place.at(i, r, c, x0lo, y0lo, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c),
+        p2.place.fold(p, (i + 1 : U32), r, c, x0lo, y0lo, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c))
+
+def p2.diamonds(+r: U32, +c: U32, d2: U32, a2r: U32, a2c: U32, d3: U32, a3r: U32, a3c: U32) -> Bool:
+  # the candidate sits on the other two anchors' diamonds
+  Bool.and(U32.is_eq(manhattan(r, c, a2r, a2c), d2), U32.is_eq(manhattan(r, c, a3r, a3c), d3))
+
+def p2.record(st: Bool & U32 & U32 & U32, r: U32, c: U32) -> Bool & U32 & U32 & U32:
+  # a matching candidate: the first is kept, every later one a tie
+  match st:
+    case (True{}, rest):
+      match rest:
+        case (r0, rest2):
+          match rest2:
+            case (c0, ties):
+              (True{}, (r0, (c0, (ties + 1 : U32))))
+    case (False{}, _):
+      (True{}, (r, (c, 1)))
+
+def p2.record.hit(ok: Bool, st: Bool & U32 & U32 & U32, r: U32, c: U32) -> Bool & U32 & U32 & U32:
+  match ok:
+    case False{}:
+      st
+    case True{}:
+      p2.record(st, r, c)
+
+def p2.try(st: Bool & U32 & U32 & U32, +r: U32, +c: U32, d2: U32, d3: U32, x0lo: U32, y0lo: U32, nx: U32, +ny: U32, +span: U32, +recs: List<&2, Rec>, +a1r: U32, +a1c: U32, +a2r: U32, +a2c: U32, +a3r: U32, +a3c: U32) -> Bool & U32 & U32 & U32:
+  # one candidate cell: the two diamonds beside the first, then the
+  # placements that take it
+  p2.record.hit(Bool.and(p2.diamonds(r, c, d2, a2r, a2c, d3, a3r, a3c),
+    p2.place.fold(U32.to_nat(U32.mul(nx, ny)), 0, r, c, x0lo, y0lo, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c)), st, r, c)
+
+def p2.row(+dr: U32, +d1: U32, +d2: U32, +d3: U32, +x0lo: U32, +y0lo: U32, +nx: U32, +ny: U32, +span: U32, +recs: List<&2, Rec>, +a1r: U32, +a1c: U32, +a2r: U32, +a2c: U32, +a3r: U32, +a3c: U32, st: Bool & U32 & U32 & U32) -> Bool & U32 & U32 & U32:
+  # the diamond row dr's four candidate cells: (a1r +- dr, a1c +- (d1 - dr))
+  p2.try(p2.try(p2.try(p2.try(st, (a1r - dr : U32), (a1c - (d1 - dr : U32) : U32), d2, d3, x0lo, y0lo, nx, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c), (a1r - dr : U32), (a1c + (d1 - dr : U32) : U32), d2, d3, x0lo, y0lo, nx, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c), (a1r + dr : U32), (a1c - (d1 - dr : U32) : U32), d2, d3, x0lo, y0lo, nx, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c), (a1r + dr : U32), (a1c + (d1 - dr : U32) : U32), d2, d3, x0lo, y0lo, nx, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c)
+
+def p2.rows(fuel: Nat, +dr: U32, +d1: U32, +d2: U32, +d3: U32, +x0lo: U32, +y0lo: U32, +nx: U32, +ny: U32, +span: U32, +recs: List<&2, Rec>, +a1r: U32, +a1c: U32, +a2r: U32, +a2c: U32, +a3r: U32, +a3c: U32, st: Bool & U32 & U32 & U32) -> Bool & U32 & U32 & U32:
+  # the diamond's rows, dr from 0 to d1
+  match fuel:
+    case 0n:
+      st
+    case 1n+p:
+      p2.rows(p, (dr + 1 : U32), d1, d2, d3, x0lo, y0lo, nx, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c, p2.row(dr, d1, d2, d3, x0lo, y0lo, nx, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c, st))
+
+def p2.fin(st: Bool & U32 & U32 & U32) -> (U32 & U32) & U32:
+  # the first match, and how many candidates matched in all
+  match st:
+    case (_, rest):
+      match rest:
+        case (r, rest2):
+          match rest2:
+            case (c, ties):
+              ((r, c), ties)
+
+def p2.of(+s: String, +a1r: U32, +a1c: U32, +a2r: U32, +a2c: U32, +a3r: U32, +a3c: U32, +target: U32) -> (U32 & U32) & U32:
+  # the target light's coordinates, parametrized so the statement's
+  # own example can be a law: anchors (11,20), (10,22), (12,20),
+  # target 7 -> (12,22)
+  +d1 : U32 = dist.of.light(s, 1, target)
+  +d2 : U32 = dist.of.light(s, 2, target)
+  +d3 : U32 = dist.of.light(s, 3, target)
+  +span : U32 = span.of(s)
+  +recs : List<&2, Rec> = p2.records.of(s, target)
+  +x0lo : U32 = (u32.max(u32.max(a1r, a2r), a3r) - span : U32)
+  x0hi : U32 = u32.min(u32.min(a1r, a2r), a3r)
+  +y0lo : U32 = (u32.max(u32.max(a1c, a2c), a3c) - span : U32)
+  y0hi : U32 = u32.min(u32.min(a1c, a2c), a3c)
+  +nx : U32 = p2.range(x0lo, x0hi)
+  +ny : U32 = p2.range(y0lo, y0hi)
+  p2.fin(p2.rows(U32.to_nat((d1 + 1 : U32)), 0, d1, d2, d3, x0lo, y0lo, nx, ny, span, recs, a1r, a1c, a2r, a2c, a3r, a3c, (False{}, (0, (0, 0)))))
+
+def p2.r.of(got: (U32 & U32) & U32) -> U32:
+  # the answer's row
+  match got:
+    case ((r, _), _):
+      r
+
+def p2.c.of(got: (U32 & U32) & U32) -> U32:
+  # the answer's column
+  match got:
+    case ((_, c), _):
+      c
+
+def p2.n.of(got: (U32 & U32) & U32) -> U32:
+  # how many candidates matched - other than 1, the search disagreed
+  # with itself
+  match got:
+    case (_, n):
+      n
+
+def part2(s: String) -> (U32 & U32) & U32:
+  # the light with ID 2026, the grid oriented so lights 1, 2, 3 sit
+  # where the statement puts them
+  p2.of(s, 47, 30, 29, 59, 56, 35, 2026)
+
+def p2.print(got: (U32 & U32) & U32) -> IO(Unit):
+  # the answer printed: coordinates beside its match count
+  match got:
+    case ((r, c), n):
+      IO.print("part 2: " ++ U32.show(r) ++ "," ++ U32.show(c)
+        ++ " (" ++ U32.show(n) ++ " matches)")
 
 def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
     +text : String <- H.read_file(H.input_path(args, "d06/sample.txt"), 100000)
     p1 : U32 = part1(text)
-    p2 : U32 = part2(text)
-    H.report(p1, p2)
+    IO.print("part 1: " ++ U32.show(p1))
+    p2.print(part2(text))

@@ -63,6 +63,31 @@ law the_middle_sits_two_wires_from_a_corner:
 law the_sample_grids_middle_is_six:
   {D.part1("7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3") == 6 : U32}
 
+# --- part 2 -----------------------------------------------------------------------
+
+# The statement's own orientation example: anchors at (11,20), (10,22)
+# and (12,20), target light 7 - its coordinates are 12,22.
+law p2_the_statements_example_rows_to_twelve:
+  {D.p2.r.of(D.p2.of("7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3", 11, 20, 10, 22, 12, 20, 7)) == 12 : U32}
+
+law p2_the_statements_example_columns_to_twenty_two:
+  {D.p2.c.of(D.p2.of("7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3", 11, 20, 10, 22, 12, 20, 7)) == 22 : U32}
+
+# The statement's example has exactly one answer - the degenerate
+# diamond intersections do not survive the corner checks.
+law p2_the_statements_example_is_unique:
+  {D.p2.n.of(D.p2.of("7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3", 11, 20, 10, 22, 12, 20, 7)) == 1 : U32}
+
+# An anchor oriented onto itself: target light 1 lands at its own
+# anchor coordinates.
+law p2_an_anchor_lands_on_itself:
+  {D.p2.r.of(D.p2.of("7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3", 11, 20, 10, 22, 12, 20, 1)) == 11 : U32}
+
+law p2_an_anchor_lands_on_itself_column:
+  {D.p2.c.of(D.p2.of("7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3", 11, 20, 10, 22, 12, 20, 1)) == 20 : U32}
+
+# --- part 1, beyond the statement ---------------------------------------------------
+
 # The manual's line order never matters: a shuffled sample answers the
 # same.
 law the_lines_order_never_matters:

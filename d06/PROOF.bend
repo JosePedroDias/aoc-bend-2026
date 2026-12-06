@@ -47,6 +47,25 @@ def L.the_middle_sits_two_wires_from_a_corner():
 def L.the_sample_grids_middle_is_six():
   {==}
 
+# --- part 2 ---
+
+def L.p2_the_statements_example_rows_to_twelve():
+  {==}
+
+def L.p2_the_statements_example_columns_to_twenty_two():
+  {==}
+
+def L.p2_the_statements_example_is_unique():
+  {==}
+
+def L.p2_an_anchor_lands_on_itself():
+  {==}
+
+def L.p2_an_anchor_lands_on_itself_column():
+  {==}
+
+# --- part 1, beyond the statement ---
+
 def L.the_lines_order_never_matters():
   {==}
 

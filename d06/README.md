@@ -33,6 +33,31 @@ degree 2, edge lights 3, interior lights 4. So:
 
 Part 1 is one statement: `part1(s) = far(dists.of(s))`.
 
+## --- Part Two ---
+
+The Elves must orient the grid: lights 1, 2 and 3 are pinned at
+(47,30), (29,59) and (56,35), and the question is where light 2026
+lands. Distances in a grid are Manhattan distances, so the target's
+cell must sit on a diamond of radius D<sub>i</sub> around each anchor.
+But trilateration alone is not enough: for this input the three
+diamonds meet in a whole diagonal **segment** - the target happens to
+lie where the anchors' diamonds degenerate. The grid's own structure
+settles it: the four corner *lights* (degree two, part 1's detector)
+must sit at the grid square's corners, each at its anchor distances
+and its distance to the target.
+
+So the search (`p2.*`) walks anchor 1's diamond row by row - every
+candidate cell on it - and for each candidate tries every placement
+of the grid square that the anchors' extent allows (the square's span
+comes from the center light's deepest distance). A candidate survives
+when some placement takes it *and* all four square corners are
+claimed by corner lights (an OR-fold over the corner records). On
+both the real input and the statement's own example the survivor is
+unique - the run prints the match count beside the answer.
+
+The statement's example is a law: anchors (11,20), (10,22), (12,20),
+target light 7 → **(12,22)**, uniquely.
+
 ## The build
 
 `run.bend` holds the parse, the maps, the walk, and part 1, all gated:
@@ -57,14 +82,14 @@ Part 1 is one statement: `part1(s) = far(dists.of(s))`.
 
 ## Time and memory, measured
 
-The day as shipped, part 1 (part 2 is not yet unlocked):
+The day as shipped, both parts:
 
 | run call | wall |
 |---|---|
-| `bend d06/run.bend` (interpreted, the sample: 6) | ~0.2 s |
-| `bend d06/run.bend d06/input.txt` (interpreted) | 0.34 s |
+| `bend d06/run.bend` (interpreted, the sample) | ~0.2 s |
+| `bend d06/run.bend d06/input.txt` (interpreted) | 1.6 s |
 | `./d06/run d06/input.txt` (compiled) | 0.05 s |
-| `bend d06/PROOF.bend` (the gate, 14 laws) | 12.4 s |
+| `bend d06/PROOF.bend` (the gate, 19 laws) | ~50 s |
 
 The first draft walked the grid quadratically (each round's frontier
 seeded with the previous one), costing minutes interpreted and 15 s
@@ -74,12 +99,16 @@ load of set adds, map sets and lookups, at statement-sample scale —
 runs in milliseconds compiled, which cleared Base of all suspicion:
 the fault was in the walk, not the maps.
 
+A second probe session pinned part 2's trilateration: the three-diamond
+intersection is degenerate (eleven collinear cells for the target),
+and only the corner-light checks cut it to one.
+
 ## Files
 
-- `run.bend` — the parse, the maps, the walk, part 1's answer
-- `LAWS.bend` / `PROOF.bend` — the gate: fourteen fast laws over the
-  statement's sample, its shuffled lines, a relabelled grid, and the
-  dead cases
+- `run.bend` — the parse, the maps, the walk, both parts' searches
+- `LAWS.bend` / `PROOF.bend` — the gate: nineteen laws over the
+  statement's samples and its part-2 orientation example, synthetic
+  grids, and the dead cases
 - `sample.txt` — the statement's seven-line manual (middle light 6)
 
 ## Commands
