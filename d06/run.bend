@@ -373,10 +373,9 @@ def bfs.round(fuel: Nat, +depth: U32, st: Map<&2, List<&2, U32>> & Set() & Map<&
               match front:
                 case Nil{}:
                   dists  # the level before admitted nothing: the fixpoint
-                case Con{+h, +t}:
+                case Con{h, t}:
                   bfs.round(p, (depth + 1 : U32),
-                    bfs.walk(Con{h, t}, (depth + 1 : U32), (adj, (visited, (dists, Con{h, t})))))
-def dists.of(+s: String) -> Map<&2, U32>:
+                    bfs.walk(Con{h, t}, (depth + 1 : U32), (adj, (visited, (dists, Nil{})))))def dists.of(+s: String) -> Map<&2, U32>:
   # the multi-source walk out of the corners: every light's distance
   # to its nearest corner; the text feeds both the adjacency and the
   # corner walk, so +

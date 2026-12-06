@@ -122,3 +122,18 @@ recursive code.
     2^d cells (probe: `[0 : U32^6n]` sizes 64), and d04's
     `array.depth` answers the smallest such power of two (probe:
     `array.depth(70)` is 7). (Same probe session as rule 14.)
+
+16. **`String.split` and `String.lines` recurse once per character —
+    the parse ceiling is the text's length, not its line count.**
+    Their recursive call is an argument of `String.split.fin`, so the
+    result assembles on the way back and the machine stack holds one
+    frame per char of the text. A grid manual of 15,867 bytes parses
+    fine; one of 21,599 dies with `memory fault (machine stack
+    overflow?)` (d06's first real-input run). The fix is a
+    tail-recursive char walk: match `SNil`/`SCon`, cons the chars
+    into a `List`, and at the separator turn the list around with
+    `String.from_list` (its own depth is one line's length) — d06's
+    `lines.of`. `String.trim`, `String.reverse` and `String.trim_start`
+    are tail-recursive and safe. Keep `String.split` for words and
+    lines well under ~10 KB. (Found while writing d06's parse; the
+    probe text is gone, the fact stays.)
