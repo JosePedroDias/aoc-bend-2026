@@ -131,3 +131,101 @@ def L.the_line_order_never_matters():
 
 def L.the_line_order_never_matters_column():
   {==}
+
+# --- part 2 ---
+
+def L.p2_the_cycle_solves_a():
+  {==}
+
+def L.p2_the_cycle_solves_a_column():
+  {==}
+
+def L.p2_the_cycle_solves_b():
+  {==}
+
+def L.p2_the_cycle_solves_b_column():
+  {==}
+
+def L.p2_the_cycle_stalls_propagation():
+  {==}
+
+def L.p2_the_cycle_verifies_clean():
+  {==}
+
+def L.p2_a_negative_offset_solves_a():
+  {==}
+
+def L.p2_a_negative_offset_solves_a_column():
+  {==}
+
+def L.p2_a_negative_offset_solves_b():
+  {==}
+
+def L.p2_a_negative_offset_solves_b_column():
+  {==}
+
+def L.p2_a_negative_offset_stalls_propagation():
+  {==}
+
+def L.p2_the_coincidence_solves_a():
+  {==}
+
+def L.p2_the_coincidence_solves_a_column():
+  {==}
+
+def L.p2_the_coincidence_solves_b():
+  {==}
+
+def L.p2_the_coincidence_stalls_propagation():
+  {==}
+
+def L.p2_the_coincidence_verifies_clean():
+  {==}
+
+def L.p2_the_half_survives_the_snap():
+  {==}
+
+def L.p2_the_half_keeps_its_remainder():
+  {==}
+
+def L.p2_the_half_verifies_clean():
+  {==}
+
+def L.p2_the_sample_shovel_row():
+  {==}
+
+def L.p2_the_sample_shovel_column():
+  {==}
+
+def L.p2_the_sample_has_no_x():
+  {==}
+
+def L.p2_an_empty_document_answers_unknown():
+  {==}
+
+def L.p2_the_decoy_stays_unknown():
+  {==}
+
+def L.p2_one_at_the_scale_is_sixteen():
+  {==}
+
+def L.p2_the_wrap_is_the_sign():
+  {==}
+
+def L.p2_the_product_comes_back_to_the_scale():
+  {==}
+
+def L.p2_a_negative_product_shifts_truly():
+  {==}
+
+def L.p2_the_halving_respects_the_wrap():
+  {==}
+
+def L.p2_the_division_walks_the_exponent():
+  {==}
+
+def L.p2_the_division_applies_the_head_s_sign():
+  {==}
+
+def L.p2_the_snap_lifts_a_half():
+  {==}

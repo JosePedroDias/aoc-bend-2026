@@ -768,9 +768,769 @@ def part1(s: String) -> Maybe<&2, Pt> & U32 & U32 & U32:
   # the SHOVEL's point, with the document's diagnostics
   p1.of(s, "SHOVEL")
 
-def part2(s: String) -> U32:
-  # TODO: part 2 unlocks once part 1 is answered
-  42
+# ---- part 2: the elimination -----------------------------------------------------------------------
+#
+# What propagation cannot reach, elimination solves. The X's chain
+# bottoms out in coincidences no single instruction can fire: two
+# lines claiming the same offset from different references (the
+# references then coincide), midpoints of equally-shifted pairs,
+# cycles of offsets and midpoints. So part 2 reads the document as
+# the linear system it is - one row per instruction over the names
+# part 1 could not pin, the pinned ones folded into the rows'
+# right-hand sides - and solves it by sparse Gaussian elimination in
+# EXACT 2^4 fixed point: the forward pass pivots the rows in leading
+# column order, the backward pass eliminates each pivot column from
+# the earlier rows, and a row reduced to nothing means its column's
+# value is the right-hand side itself. Every value the elimination
+# meets is dyadic - an instruction's coefficients are ±1 and ±2, and
+# midpoints halve - so the scale holds a denominator of sixteen
+# exactly, with the pivot's round trip (below) the tripwire that
+# would say loudly if a document halved deeper than that. The solved
+# values are lifted to part 1's scale and verified EXACTLY there:
+# arithmetic that lied would die in the verify, not in the answer.
+
+type Ent is Data:
+  # one row entry: a column and its coefficient at the 2^4 scale
+  Ent{c: U32, v: U32}
+
+type Row is Data:
+  # one equation: sparse entries over columns, both right-hand sides
+  # at the 2^4 scale
+  Row{ents: List<&2, Ent>, rx: U32, ry: U32}
+
+# ---- part 2: the fixed point -------------------------------------------------------------------
+#
+# The wraparound is the sign: mod 2^32, a high-bit value IS its
+# negative, which is how part 1 already carries its offsets. The one
+# place the wrap needs help is a right shift - U32.div floors
+# unsigned, so shifting a high-bit value would drop the weight the
+# wrap carries - and there the shift restores it by hand: the
+# arithmetic shift, spelled out (guide/lessons.md).
+
+def p2.neg(v: U32) -> U32:
+  # the value's negative: the wrap is the sign
+  U32.sub(0, v)
+
+def p2.halve.hi(x: U32, hi: Bool) -> U32:
+  # the halving that respects the wrap: a high-bit value is a negative
+  # one, and its true half keeps the weight the wrap carried (2^31
+  # back, once halved)
+  match hi:
+    case True{}:
+      U32.add(U32.div(x, 2), 2147483648)
+    case False{}:
+      U32.div(x, 2)
+
+def p2.halve(+x: U32) -> U32:
+  p2.halve.hi(x, U32.is_lt(2147483647, x))
+
+def p2.mul.hi(p: U32, hi: Bool) -> U32:
+  # the product shifted back to the scale, the wrap respected (2^32 -
+  # 2^28): two scale-16 values multiply into a scale-256 one
+  match hi:
+    case True{}:
+      U32.add(U32.div(p, 16), 4026531840)
+    case False{}:
+      U32.div(p, 16)
+
+def p2.mul(f: U32, y: U32) -> U32:
+  # f times y, both at the scale, the product shifted back down to it
+  # - exact, for the values are dyadic and the scale holds them
+  +p : U32 = U32.mul(f, y)
+  p2.mul.hi(p, U32.is_lt(2147483647, p))
+
+def p2.div.go(fuel: Nat, mode: U32, x: U32, h: U32, big: Bool, small: Bool) -> U32:
+  # the quotient walked to the head's own exponent: the head a power
+  # of two (the instruction shapes make it so), its magnitude walked
+  # to the scale's own 16 while the quotient halves or doubles with
+  # each step - one def, for the walk and its verdicts are a cycle:
+  # mode 0 weighs the head against one (big/small the caller's
+  # verdicts, re-weighed each step)
+  match fuel mode:
+    case 0n, _:
+      x                  # dead: the fuel outlasts the head's bits
+    case 1n+p, 0:
+      match big small:
+        case True{}, _:
+          # the head over one: halve the quotient, halve the head
+          +h2 : U32 = U32.div(h, 2)
+          p2.div.go(p, 0, p2.halve(x), h2, U32.is_lt(16, h2), U32.is_lt(h2, 16))
+        case False{}, True{}:
+          # the head under one: double the quotient, double the head
+          +h3 : U32 = U32.mul(h, 2)
+          p2.div.go(p, 0, U32.mul(x, 2), h3, U32.is_lt(16, h3), U32.is_lt(h3, 16))
+        case False{}, False{}:
+          x              # the head at one: the quotient is the answer
+    case _, _:
+      x                  # dead: the mode 0 is the whole machine
+
+def p2.div.walk(+x: U32, +h: U32) -> U32:
+  # the head's first weighing
+  p2.div.go(16n, 0, x, h, U32.is_lt(16, h), U32.is_lt(h, 16))
+
+def p2.div.signed(x: U32, h: U32, neg: Bool) -> U32:
+  # the head's sign, read once on the way in: a negative head negates
+  # the quotient and walks the magnitude
+  match neg:
+    case True{}:
+      p2.div.walk(U32.sub(0, x), U32.sub(0, h))
+    case False{}:
+      p2.div.walk(x, h)
+
+def p2.div(+x: U32, +h: U32) -> U32:
+  # x / h at the scale: the pivot's normalization, exact while the
+  # head is a power of two - the shape the instruction coefficients
+  # make. A head outside that law cannot round-trip, and the pivot's
+  # creation counts it
+  p2.div.signed(x, h, U32.is_lt(2147483647, h))
+
+def p2.pt.hi(p: U32, hi: Bool) -> U32:
+  # part 1's 2^16 scale brought down to the elimination's 2^4, the
+  # wrap respected (2^32 - 2^20)
+  match hi:
+    case True{}:
+      U32.add(U32.div(p, 4096), 4293918720)
+    case False{}:
+      U32.div(p, 4096)
+
+def p2.pt.part(+p: U32) -> U32:
+  p2.pt.hi(p, U32.is_lt(2147483647, p))
+
+def p2.pt(p: Pt) -> U32 & U32:
+  # a pinned point's coordinates at the elimination's scale: a whole
+  # number, for part 1 pins only whole points
+  match p:
+    case Pt{+x, +y}:
+      (p2.pt.part(x), p2.pt.part(y))
+
+def p2.snap(v: U32) -> U32:
+  # the solved coordinate lifted to part 1's 2^16 scale: 2^12
+  # doublings, exact for the dyadic values, wrap and all - merged
+  # below and verified there
+  U32.mul(v, 4096)
+
+def p2.signed(v: U32, neg: Bool) -> U32:
+  # the magnitude at the scale, the offset's sign applied - the row's
+  # right-hand side; the flag is the parse's own
+  match neg:
+    case True{}:
+      U32.sub(0, U32.mul(v, 16))
+    case False{}:
+      U32.mul(v, 16)
+
+# ---- part 2: the entries ----------------------------------------------------------------------------
+
+def ents.ins(fuel: Nat, mode: U32, acc: List<&2, Ent>, +ec: U32, +ev: U32, hc: U32, hv: U32, t: List<&2, Ent>, before: Bool) -> List<&2, Ent>:
+  # one entry inserted in column order - one def, for the walk and its
+  # verdict are a cycle (guide/dos_and_donts): mode 0 walks the list,
+  # mode 1 judges the challenger against the head it found
+  match fuel mode:
+    case 0n, _:
+      acc                    # dead: the fuel outlasts the entries
+    case 1n+p, 0:
+      match acc:
+        case Nil{}:
+          Con{Ent{ec, ev}, Nil{}}
+        case Con{Ent{h2c, h2v}, t2}:
+          +h3 : U32 = h2c
+          ents.ins(p, 1, Nil{}, ec, ev, h3, h2v, t2, U32.is_lt(ec, h3))
+    case 1n+p, 1:
+      match before:
+        case True{}:
+          Con{Ent{ec, ev}, Con{Ent{hc, hv}, t}}
+        case False{}:
+          Con{Ent{hc, hv}, ents.ins(p, 0, t, ec, ev, 0, 0, Nil{}, True{})}
+    case _, _:
+      acc                # dead: the modes 0 and 1 are the whole machine
+
+def ents.sort.go(l: List<&2, Ent>, acc: List<&2, Ent>) -> List<&2, Ent>:
+  match l:
+    case Nil{}:
+      acc
+    case Con{e, t}:
+      match e:
+        case Ent{ec, ev}:
+          ents.sort.go(t, ents.ins(64n, 0, acc, ec, ev, 0, 0, Nil{}, True{}))
+
+def ents.sort(l: List<&2, Ent>) -> List<&2, Ent>:
+  # the entries put in column order
+  ents.sort.go(l, Nil{})
+
+def p2.sub.of(ys: List<&2, Ent>, +f: U32) -> List<&2, Ent>:
+  # the pivot's remaining entries, negated by the multiplier
+  match ys:
+    case Nil{}:
+      Nil{}
+    case Con{Ent{yc, yv}, t}:
+      Con{Ent{yc, p2.neg(p2.mul(f, yv))}, p2.sub.of(t, f)}
+
+def p2.sub(fuel: Nat, mode: U32, xs: List<&2, Ent>, ys: List<&2, Ent>, +f: U32, +xc: U32, +xv: U32, tx: List<&2, Ent>, +yc: U32, +yv: U32, ty: List<&2, Ent>, +v: U32, eq: Bool, lt: Bool) -> List<&2, Ent>:
+  # xs - f*ys, both sides in column order, the entries that cancel to
+  # exactly nothing dropped - one def, for the merge and its
+  # verdicts are a cycle: mode 0 walks, 1 compares the columns, 2
+  # weighs the combination, 3 orders the columns, 4 judges the drop
+  match fuel mode:
+    case 0n, _:
+      xs                     # dead: the fuel outlasts the entries
+    case 1n+p, 0:
+      match xs ys:
+        case Nil{}, ys2:
+          p2.sub.of(ys2, f)
+        case xs2, Nil{}:
+          xs2
+        case Con{Ent{x2c, x2v}, tx2}, Con{Ent{y2c, y2v}, ty2}:
+          +x3 : U32 = x2c
+          +y3 : U32 = y2c
+          p2.sub(p, 1, Nil{}, Nil{}, f, x3, x2v, tx2, y3, y2v, ty2, 0, U32.is_eq(x3, y3), False{})
+    case 1n+p, 1:
+      match eq:
+        case True{}:
+          p2.sub(p, 2, xs, ys, f, xc, xv, tx, yc, yv, ty, U32.sub(xv, p2.mul(f, yv)), True{}, False{})
+        case False{}:
+          p2.sub(p, 3, xs, ys, f, xc, xv, tx, yc, yv, ty, 0, False{}, U32.is_lt(xc, yc))
+    case 1n+p, 2:
+      p2.sub(p, 4, xs, ys, f, xc, xv, tx, yc, yv, ty, v, True{}, U32.is_zero(v))
+    case 1n+p, 3:
+      match lt:
+        case True{}:
+          # x's column first: x kept, the ys walk on
+          Con{Ent{xc, xv}, p2.sub(p, 0, tx, Con{Ent{yc, yv}, ty}, f, 0, 0, Nil{}, 0, 0, Nil{}, 0, True{}, False{})}
+        case False{}:
+          # y's column first: the negated pivot entry kept
+          Con{Ent{yc, p2.neg(p2.mul(f, yv))}, p2.sub(p, 0, Con{Ent{xc, xv}, tx}, ty, f, 0, 0, Nil{}, 0, 0, Nil{}, 0, True{}, False{})}
+    case 1n+p, 4:
+      match lt:
+        case True{}:
+          # cancelled to nothing: neither side survives the column
+          p2.sub(p, 0, tx, ty, f, 0, 0, Nil{}, 0, 0, Nil{}, 0, True{}, False{})
+        case False{}:
+          Con{Ent{xc, v}, p2.sub(p, 0, tx, ty, f, 0, 0, Nil{}, 0, 0, Nil{}, 0, True{}, False{})}
+    case _, _:
+      xs                 # dead: the modes 0 to 4 are the whole machine
+
+def p2.drop(fuel: Nat, mode: U32, ents: List<&2, Ent>, +c: U32, t: List<&2, Ent>, +ec: U32, ev: U32, eq: Bool) -> List<&2, Ent>:
+  # the entry at the column removed - one def, for the walk and its
+  # verdict are a cycle
+  match fuel mode:
+    case 0n, _:
+      ents                   # dead: the fuel outlasts the entries
+    case 1n+p, 0:
+      match ents:
+        case Nil{}:
+          Nil{}
+        case Con{Ent{e2c, e2v}, t2}:
+          +e3 : U32 = e2c
+          p2.drop(p, 1, Nil{}, c, t2, e3, e2v, U32.is_eq(e3, c))
+    case 1n+p, 1:
+      match eq:
+        case True{}:
+          t
+        case False{}:
+          Con{Ent{ec, ev}, p2.drop(p, 0, t, c, Nil{}, 0, 0, False{})}
+    case _, _:
+      ents               # dead: the modes 0 and 1 are the whole machine
+
+def p2.find(fuel: Nat, mode: U32, ents: List<&2, Ent>, +c: U32, t: List<&2, Ent>, +ec: U32, +ev: U32, eq: Bool, lt: Bool) -> Maybe<&2, U32>:
+  # the row's coefficient at the column, if it holds one - the entries
+  # in column order, so the column past the head is absent; one def,
+  # for the walk and its verdicts are a cycle
+  match fuel mode:
+    case 0n, _:
+      None{}                 # dead: the fuel outlasts the entries
+    case 1n+p, 0:
+      match ents:
+        case Nil{}:
+          None{}
+        case Con{Ent{e2c, e2v}, t2}:
+          +e3 : U32 = e2c
+          p2.find(p, 1, Nil{}, c, t2, e3, e2v, U32.is_eq(e3, c), False{})
+    case 1n+p, 1:
+      match eq:
+        case True{}:
+          Some{ev}
+        case False{}:
+          p2.find(p, 2, ents, c, t, ec, ev, False{}, U32.is_lt(c, ec))
+    case 1n+p, 2:
+      match lt:
+        case True{}:
+          None{}             # the column past the head: absent
+        case False{}:
+          p2.find(p, 0, t, c, Nil{}, 0, 0, False{}, False{})
+    case _, _:
+      None{}             # dead: the modes 0 to 2 are the whole machine
+
+def ents.norm(ents: List<&2, Ent>, +h: U32) -> List<&2, Ent>:
+  # every coefficient divided by the row's head
+  match ents:
+    case Nil{}:
+      Nil{}
+    case Con{e, t}:
+      match e:
+        case Ent{ec, ev}:
+          Con{Ent{ec, p2.div(ev, h)}, ents.norm(t, h)}
+
+def row.head(r: Row) -> U32:
+  # the row's leading column; an empty row's nowhere - the sentinel
+  # column, which no pivot holds
+  match r:
+    case Row{Con{Ent{c, _}, _}, _, _}:
+      c
+    case Row{Nil{}, _, _}:
+      4294967295
+
+# ---- part 2: the columns ------------------------------------------------------------------------------
+
+def p2.names(c: Con) -> List<&2, String>:
+  # the instruction's names
+  match c:
+    case At{k, _, _}:
+      Con{k, Nil{}}
+    case Off{k, _, _, _, _, r}:
+      Con{k, Con{r, Nil{}}}
+    case Mid{z, a, b}:
+      Con{z, Con{a, Con{b, Nil{}}}}
+
+def p2.cols(fuel: Nat, mode: U32, cs: List<&2, Con>, ns: List<&2, String>, +k: String, +cols: Map<&2, U32>, +next: U32, got: Map<&2, U32> & Bool) -> Map<&2, U32> & U32:
+  # every name numbered by first appearance - the pinned ones too, for
+  # the numbering is only the elimination's working order; one def,
+  # for the instructions and their names are a cycle: mode 0 pops an
+  # instruction, 1 pops a name, 2 judges the numbering
+  match fuel mode:
+    case 0n, _:
+      (cols, next)           # dead: the fuel outlasts the names
+    case 1n+p, 0:
+      match cs:
+        case Nil{}:
+          (cols, next)
+        case Con{c, t}:
+          p2.cols(p, 1, t, p2.names(c), k, cols, next, got)
+    case 1n+p, 1:
+      match ns:
+        case Nil{}:
+          p2.cols(p, 0, cs, Nil{}, k, cols, next, got)
+        case Con{+k2, t}:
+          p2.cols(p, 2, cs, t, k2, cols, next, Map.has(&2, U32, cols, k2))
+    case 1n+p, 2:
+      match got:
+        case (m, True{}):
+          p2.cols(p, 1, cs, ns, k, m, next, (Map.new(&2, U32), True{}))
+        case (m, False{}):
+          p2.cols(p, 1, cs, ns, k, Map.set(&2, U32, m, k, next), (next + 1 : U32), (Map.new(&2, U32), True{}))
+    case _, _:
+      (cols, next)       # dead: the modes 0 to 2 are the whole machine
+
+# ---- part 2: the rows -----------------------------------------------------------------------------------
+
+def p2.slot.value(+cf: U32, rx: U32, ry: U32, acc: List<&2, Ent>, v: U32 & U32) -> U32 & U32 & List<&2, Ent>:
+  # the right-hand sides less the coefficient times the value
+  match v:
+    case (vx, vy):
+      (U32.sub(rx, p2.mul(cf, vx)), (U32.sub(ry, p2.mul(cf, vy)), acc))
+
+def p2.slot.point(+cf: U32, +cols: Map<&2, U32>, rx: U32, ry: U32, acc: List<&2, Ent>, got: Map<&2, Pt> & Pt) -> U32 & U32 & List<&2, Ent>:
+  # the pinned name's point beside the map it came from
+  match got:
+    case (_, p):
+      p2.slot.value(cf, rx, ry, acc, p2.pt(p))
+
+def p2.slot.col(cf: U32, rx: U32, ry: U32, acc: List<&2, Ent>, got: Map<&2, U32> & U32) -> U32 & U32 & List<&2, Ent>:
+  # the unpinned name's column beside the map it came from: the entry
+  # consed
+  match got:
+    case (_, col):
+      (rx, (ry, ents.ins(64n, 0, acc, col, cf, 0, 0, Nil{}, True{})))
+
+def p2.row.kept(acc: List<&2, Row>, rx: U32, ry: U32, +ents: List<&2, Ent>) -> List<&2, Row>:
+  # the row kept when it holds an entry at all
+  match ents:
+    case Nil{}:
+      acc                   # every name pinned: part 1 owns the instruction
+    case _:
+      Con{Row{ents.sort(ents), rx, ry}, acc}
+
+def p2.slot.offer(+nm: String, +cf: U32, +known: Map<&2, Pt>, +cols: Map<&2, U32>, rx: U32, ry: U32, acc: List<&2, Ent>, got: Map<&2, Pt> & Bool) -> U32 & U32 & List<&2, Ent>:
+  # Map.has's answer: a pinned name folds into the right-hand sides,
+  # an unpinned one becomes an entry
+  match got:
+    case (k2, True{}):
+      p2.slot.point(cf, cols, rx, ry, acc, Map.get(Pt, Pt{0, 0}, k2, nm))
+    case (k2, False{}):
+      p2.slot.col(cf, rx, ry, acc, Map.get(U32, 0, cols, nm))
+
+def p2.slot(got: U32 & U32 & List<&2, Ent>, p: String & U32, +known: Map<&2, Pt>, +cols: Map<&2, U32>) -> U32 & U32 & List<&2, Ent>:
+  # one (name, coefficient) slot against the state the earlier slots
+  # left: a pinned name folds into the right-hand sides, an unpinned
+  # one becomes an entry
+  match got p:
+    case (rx, (ry, acc)), (nm, cf):
+      +n2 : String = nm
+      +c2 : U32 = cf
+      p2.slot.offer(n2, c2, known, cols, rx, ry, acc, Map.has(&2, Pt, known, n2))
+
+def p2.row.keep(acc: List<&2, Row>, got: U32 & U32 & List<&2, Ent>) -> List<&2, Row>:
+  # the folded slots, split open for the keep
+  match got:
+    case (rx, (ry, ents)):
+      p2.row.kept(acc, rx, ry, ents)
+
+def p2.row(c: Con, +known: Map<&2, Pt>, +cols: Map<&2, U32>, acc: List<&2, Row>) -> List<&2, Row>:
+  # one instruction's row: its (name, coefficient) slots composed, the
+  # offsets in true units
+  match c:
+    case At{k, x, y}:
+      acc                   # dead: an absolute instruction always pins its name in part 1
+    case Off{k, nx, dx, ny, dy, r}:
+      p2.row.keep(acc, p2.slot(p2.slot((p2.signed(dx, nx), (p2.signed(dy, ny), Nil{})), (r, p2.neg(16)), known, cols), (k, 16), known, cols))
+    case Mid{z, a, b}:
+      p2.row.keep(acc, p2.slot(p2.slot(p2.slot((0, (0, Nil{})), (b, p2.neg(16)), known, cols), (a, p2.neg(16)), known, cols), (z, 32), known, cols))
+
+def p2.rows(cs: List<&2, Con>, +known: Map<&2, Pt>, +cols: Map<&2, U32>, acc: List<&2, Row>) -> List<&2, Row>:
+  # every instruction's row onto the bag
+  match cs:
+    case Nil{}:
+      acc
+    case Con{c, t}:
+      p2.rows(t, known, cols, p2.row(c, known, cols, acc))
+
+# ---- part 2: the forward pass -----------------------------------------------------------------------------
+
+def p2.forward.drop(t: List<&2, Row>, m: Map<&2, Row>, b: U32, rx: U32, ry: U32, ok: Bool) -> List<&2, Row> & Map<&2, Row> & U32:
+  # the emptied row's right-hand sides: exactly zero, or the document
+  # disagrees with itself
+  match ok:
+    case True{}:
+      (t, (m, b))
+    case False{}:
+      (t, (m, (b + 1 : U32)))
+
+def p2.forward.put(t: List<&2, Row>, m: Map<&2, Row>, b: U32, ec: U32, ents2: List<&2, Ent>, qx: U32, qy: U32, ok: Bool) -> List<&2, Row> & Map<&2, Row> & U32:
+  # the round trip's verdict: the quotient times the head is the
+  # right-hand side again - a head outside the power-of-two law
+  # cannot pass it, and the count says so loudly
+  match ok:
+    case True{}:
+      (t, (Map.set(&2, Row, m, U32.show(ec), Row{ents2, qx, qy}), b))
+    case False{}:
+      (t, (Map.set(&2, Row, m, U32.show(ec), Row{ents2, qx, qy}), (b + 1 : U32)))
+
+def p2.forward.live(t: List<&2, Row>, m: Map<&2, Row>, b: U32, ec: U32, +ev: U32, +rx: U32, +ry: U32, ents2: List<&2, Ent>, +qx: U32, +qy: U32) -> List<&2, Row> & Map<&2, Row> & U32:
+  # the normalized row beside its round trip: each quotient times the
+  # head is its right-hand side again
+  p2.forward.put(t, m, b, ec, ents2, qx, qy, Bool.and(U32.is_eq(p2.mul(qx, ev), rx), U32.is_eq(p2.mul(qy, ev), ry)))
+
+def p2.forward.free(r: Row, t: List<&2, Row>, m: Map<&2, Row>, b: U32) -> List<&2, Row> & Map<&2, Row> & U32:
+  # no pivot at the leading column: an empty row drops, a live one is
+  # normalized into the pivot
+  match r:
+    case Row{Nil{}, +rx, +ry}:
+      p2.forward.drop(t, m, b, rx, ry, Bool.and(U32.is_zero(rx), U32.is_zero(ry)))
+    case Row{Con{e, ents}, +rx, +ry}:
+      match e:
+        case Ent{ec, ev2}:
+          +ev : U32 = ev2
+          p2.forward.live(t, m, b, ec, ev, rx, ry, ents.norm(ents, ev), p2.div(rx, ev), p2.div(ry, ev))
+
+def p2.forward.step(got: Map<&2, Row> & Row, +r: Row, t: List<&2, Row>, b: U32) -> List<&2, Row> & Map<&2, Row> & U32:
+  # the pivot lookup beside the popped row
+  match got r:
+    case (m, Row{Con{Ent{4294967295, 0}, Nil{}}, _, _}), _:
+      p2.forward.free(r, t, m, b)
+    case (m, Row{pt2, prx, pry}), Row{Con{e, ents}, rx, ry}:
+      # the pivot's head implicit and unit: the row folded flat
+      # against it, its own head cancelled exactly
+      match e:
+        case Ent{ec, ev2}:
+          +ev : U32 = ev2
+          (Con{Row{p2.sub(128n, 0, ents, pt2, ev, 0, 0, Nil{}, 0, 0, Nil{}, 0, True{}, False{}), U32.sub(rx, p2.mul(ev, prx)), U32.sub(ry, p2.mul(ev, pry))}, t}, (m, b))
+    case (m, _), Row{Nil{}, _, _}:
+      # dead: an empty row holds no head to fold against
+      (Con{r, t}, (m, b))
+
+def p2.forward(fuel: Nat, st: List<&2, Row> & Map<&2, Row> & U32) -> Map<&2, Row> & U32:
+  # the pending rows, one folded or pivoted per fuel - one def, for
+  # the loop and its steps are a cycle, the state riding in the slot:
+  # a row whose leading column has a pivot folds flat against it and
+  # is requeued; one whose column is free is normalized into the
+  # pivot; one that reduced to nothing drops, the document agreeing
+  # with itself or not
+  match fuel st:
+    case 0n, (_, (m, b)):
+      (m, b)                # dead: the fuel outlasts the rows
+    case 1n+p, (Nil{}, (m, b)):
+      (m, b)                # the bag empty: the fixpoint
+    case 1n+p, (Con{+r, t}, (m, b)):
+      p2.forward(p, p2.forward.step(Map.get(Row, Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}, m, U32.show(row.head(r))), r, t, b))
+
+# ---- part 2: the backward pass ------------------------------------------------------------------------------
+
+def p2.back(fuel: Nat, mode: U32, +c: U32, +oc: U32, +pivots: Map<&2, Row>, hasv: Map<&2, Row> & Bool, got1: Map<&2, Row> & Row, got2: Maybe<&2, U32>, got3: Map<&2, Row> & Row) -> Map<&2, Row>:
+  # the pivot columns from the top down, each eliminated from every
+  # earlier pivot row - one def, for the columns and their verdicts
+  # are a cycle: mode 0 steps a column, 1 judges its pivot, 2 offers
+  # the earlier row, 3 judges its entry, 4 folds; c counts the columns
+  # still above, oc walks the earlier ones down. A row reduced to
+  # nothing means its column's value is the right-hand side itself
+  match fuel mode:
+    case 0n, _:
+      pivots                # dead: the fuel outlasts the columns
+    case 1n+p, 0:
+      match c:
+        case 0:
+          pivots            # below column 0: done
+        case _:
+          p2.back(p, 1, c, oc, pivots, Map.has(&2, Row, pivots, U32.show((c - 1 : U32))), got1, got2, got3)
+    case 1n+p, 1:
+      match hasv:
+        case (m, True{}):
+          p2.back(p, 2, c, (c - 1 : U32), pivots, (Map.new(&2, Row), True{}), Map.get(Row, Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}, pivots, U32.show((c - 1 : U32))), got2, got3)
+        case (m, False{}):
+          p2.back(p, 0, (c - 1 : U32), oc, m, (Map.new(&2, Row), True{}), got1, got2, got3)
+    case 1n+p, 2:
+      # the earlier row beside the map it came from: its entry at the
+      # column, if any
+      match got1:
+        case (m, Row{ents, rx, ry}):
+          +m2 : Map<&2, Row> = m
+          p2.back(p, 3, c, oc, m2, hasv, (Map.new(&2, Row), Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}), p2.find(128n, 0, ents, (c - 1 : U32), Nil{}, 0, 0, False{}, False{}), got3)
+    case 1n+p, 3:
+      match oc:
+        case 0:
+          match got2:
+            case None{}:
+              # the earliest column free of this one: the column done
+              p2.back(p, 0, (c - 1 : U32), oc, pivots, hasv, got1, got2, got3)
+            case Some{v}:
+              +v2 : U32 = v
+              p2.back(p, 4, c, oc, pivots, hasv, Map.get(Row, Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}, pivots, U32.show(oc)), Some{v2}, Map.get(Row, Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}, pivots, U32.show((c - 1 : U32))))
+        case _:
+          match got2:
+            case None{}:
+              # the row free of the column: the next one down
+              p2.back(p, 2, c, (oc - 1 : U32), pivots, hasv, Map.get(Row, Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}, pivots, U32.show((oc - 1 : U32))), None{}, got3)
+            case Some{v}:
+              +v2 : U32 = v
+              p2.back(p, 4, c, oc, pivots, hasv, Map.get(Row, Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}, pivots, U32.show(oc)), Some{v2}, Map.get(Row, Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}, pivots, U32.show((c - 1 : U32))))
+    case 1n+p, 4:
+      # the pivot beside the map it came from: the earlier row folded
+      # against it, its entry at the column gone with the pivot's
+      # implicit unit head
+      match got1:
+        case (m, Row{ents, rx, ry}):
+          match got2:
+            case Some{v}:
+              match got3:
+                case (m3, Row{pents, prx, pry}):
+                  +v2 : U32 = v
+                  p2.back(p, 3, c, oc, Map.set(&2, Row, m3, U32.show(oc), Row{p2.sub(128n, 0, p2.drop(64n, 0, ents, (c - 1 : U32), Nil{}, 0, 0, False{}), pents, v2, 0, 0, Nil{}, 0, 0, Nil{}, 0, True{}, False{}), U32.sub(rx, p2.mul(v2, prx)), U32.sub(ry, p2.mul(v2, pry))}), hasv, (Map.new(&2, Row), Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}), None{}, (Map.new(&2, Row), Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}))
+            case None{}:
+              pivots          # dead: mode 4 only follows a Some
+    case _, _:
+      pivots             # dead: the modes 0 to 4 are the whole machine
+
+# ---- part 2: the values ------------------------------------------------------------------------------------
+
+def p2.values(fuel: Nat, mode: U32, +c: U32, +pivots: Map<&2, Row>, +vals: Map<&2, Pt>, n: U32, got: Map<&2, Row> & Row) -> Map<&2, Pt> & U32:
+  # the reduced pivot rows read, one column per fuel - an empty row
+  # means its column's value is the right-hand side itself, snapped to
+  # the fixed point; a row still entangled, or a column without a
+  # pivot, is not a value
+  match fuel mode:
+    case 0n, _:
+      (vals, n)
+    case 1n+p, 0:
+      p2.values(p, 1, c, pivots, vals, n, Map.get(Row, Row{Con{Ent{0, 16}, Nil{}}, 0, 0}, pivots, U32.show(c)))
+    case 1n+p, 1:
+      match got:
+        case (m, Row{Nil{}, rx, ry}):
+          # determined: the value snapped and kept
+          p2.values(p, 0, (c + 1 : U32), m, Map.set(&2, Pt, vals, U32.show(c), Pt{p2.snap(rx), p2.snap(ry)}), (n + 1 : U32), (Map.new(&2, Row), Row{Con{Ent{0, 16}, Nil{}}, 0, 0}))
+        case (m, _):
+          p2.values(p, 0, (c + 1 : U32), m, vals, n, (Map.new(&2, Row), Row{Con{Ent{0, 16}, Nil{}}, 0, 0}))
+    case _, _:
+      (vals, n)          # dead: the modes 0 and 1 are the whole machine
+
+def p2.merge(fuel: Nat, mode: U32, pairs: List<&2, +Sigma<String, _ => U32>>, +vals: Map<&2, Pt>, m: Map<&2, Pt>, +k: String, +c: U32, got1: Map<&2, Pt> & Bool, got2: Map<&2, Pt> & Pt) -> Map<&2, Pt>:
+  # the columns' (name, column) pairs: a determined column hands its
+  # snapped point to the name - one def, for the walk and its lookups
+  # are a cycle
+  match fuel mode:
+    case 0n, _:
+      m
+    case 1n+p, 0:
+      match pairs:
+        case Nil{}:
+          m
+        case Con{(k2, c2), t}:
+          +k3 : String = k2
+          +c3 : U32 = c2
+          p2.merge(p, 1, t, vals, m, k3, c3, Map.has(&2, Pt, vals, U32.show(c3)), got2)
+    case 1n+p, 1:
+      match got1:
+        case (v2, True{}):
+          p2.merge(p, 2, pairs, vals, m, k, c, (Map.new(&2, Pt), True{}), Map.get(Pt, Pt{0, 0}, v2, U32.show(c)))
+        case (_, False{}):
+          p2.merge(p, 0, pairs, vals, m, k, c, (Map.new(&2, Pt), True{}), got2)
+    case 1n+p, 2:
+      match got2:
+        case (v2, point):
+          p2.merge(p, 0, pairs, vals, Map.set(&2, Pt, m, k, point), k, c, (Map.new(&2, Pt), True{}), (Map.new(&2, Pt), Pt{0, 0}))
+    case _, _:
+      m                  # dead: the modes 0 to 2 are the whole machine
+
+# ---- part 2: the answer -------------------------------------------------------------------------------------
+
+def p2.some.got(+n: U32, cf: U32, got: Map<&2, Pt> & Pt) -> Maybe<&2, Pt> & U32 & U32:
+  # Map.get's answer: the point beside the diagnostics
+  match got:
+    case (_, p):
+      (Some{p}, (cf, n))
+
+def p2.some(name: String, +n: U32, cf: U32, m: Map<&2, Pt>) -> Maybe<&2, Pt> & U32 & U32:
+  p2.some.got(n, cf, Map.get(Pt, Pt{0, 0}, m, name))
+
+def p2.pointed(name: String, +n: U32, cf: U32, got: Map<&2, Pt> & Bool, m: Map<&2, Pt>) -> Maybe<&2, Pt> & U32 & U32:
+  # Map.has's answer: the name's point, or its loud absence
+  match got:
+    case (m2, True{}):
+      p2.some(name, n, cf, m2)
+    case (_, False{}):
+      (None{}, (cf, n))
+
+def p2.conflicted(s: String, +name: String, n: U32, st: Maybe<&2, String> & Map<&2, Pt> & Set() & U32 & U32 & U32) -> Maybe<&2, Pt> & U32 & U32:
+  # the verify's state: the conflicts beside the lookup
+  match st:
+    case (_, rest):
+      match rest:
+        case (+m, rest2):
+          match rest2:
+            case (_, rest3):
+              match rest3:
+                case (cf, _):
+                  p2.pointed(name, n, cf, Map.has(&2, Pt, m, name), m)
+
+def p2.verified(+s: String, +name: String, m: Map<&2, Pt>, n: U32) -> Maybe<&2, Pt> & U32 & U32:
+  # the solved points merged into part 1's, every fully-pinned
+  # instruction verified against them, the name looked up
+  p2.conflicted(s, name, n, verify.walk(cons.of(s), (None{}, (m, (Set.new(), (0, (0, 0)))))))
+
+def p2.valued(s: String, name: String, +cols: Map<&2, U32>, +m: Map<&2, Pt>, bad: U32, got: Map<&2, Pt> & U32) -> Maybe<&2, Pt> & U32 & U32:
+  # the snapped values beside their count: merged into the pinned
+  # points, verified
+  match got:
+    case (vals, n):
+      p2.verified(s, name, p2.merge(65536n, 0, Map.to_list(&2, U32, cols), vals, m, "", 0, (Map.new(&2, Pt), True{}), (Map.new(&2, Pt), Pt{0, 0})), (n + bad : U32))
+
+def p2.solved(s: String, name: String, +cols: Map<&2, U32>, +next: U32, +m: Map<&2, Pt>, pivots: Map<&2, Row>, bad: U32) -> Maybe<&2, Pt> & U32 & U32:
+  # the reduced rows read: the determined columns snapped and merged
+  p2.valued(s, name, cols, m, bad, p2.values(U32.to_nat((next + next : U32)), 0, 0, pivots, Map.new(&2, Pt), 0, (Map.new(&2, Row), Row{Con{Ent{0, 16}, Nil{}}, 0, 0})))
+
+def p2.forwarded(s: String, name: String, +cols: Map<&2, U32>, +next: U32, +m: Map<&2, Pt>, got: Map<&2, Row> & U32) -> Maybe<&2, Pt> & U32 & U32:
+  # the pivots beside the inconsistent count: the backward pass
+  match got:
+    case (pivots, bad):
+      p2.solved(s, name, cols, next, m, p2.back(4194304n, 0, next, 0, pivots, (Map.new(&2, Row), True{}), (Map.new(&2, Row), Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0}), None{}, (Map.new(&2, Row), Row{Con{Ent{4294967295, 0}, Nil{}}, 0, 0})), bad)
+
+def p2.eliminated(s: String, name: String, +cols: Map<&2, U32>, +next: U32, +m: Map<&2, Pt>, rows: List<&2, Row>) -> Maybe<&2, Pt> & U32 & U32:
+  # the rows eliminated: the forward pass first
+  p2.forwarded(s, name, cols, next, m, p2.forward(1048576n, (rows, (Map.new(&2, Row), 0))))
+
+def p2.numbered(+s: String, name: String, +m: Map<&2, Pt>, got: Map<&2, U32> & U32) -> Maybe<&2, Pt> & U32 & U32:
+  # the names beside their count: the rows built over them
+  match got:
+    case (+cols, next):
+      p2.eliminated(s, name, cols, next, m, p2.rows(cons.of(s), m, cols, Nil{}))
+
+def p2.pinned(+s: String, name: String, got: List<&2, Con> & Maybe<&2, String> & Map<&2, Pt> & Set() & U32 & U32 & U32) -> Maybe<&2, Pt> & U32 & U32:
+  # part 1's fixpoint: the pinned points peeled out, the rest to solve
+  match got:
+    case (_, st):
+      match st:
+        case (_, rest):
+          match rest:
+            case (m, _):
+              p2.numbered(s, name, m, p2.cols(65536n, 0, cons.of(s), Nil{}, "", Map.new(&2, U32), 0, (Map.new(&2, U32), True{})))
+
+def p2.of(+s: String, name: String) -> Maybe<&2, Pt> & U32 & U32:
+  # any name's point, by propagation and elimination, with the
+  # document's diagnostics: the verify conflicts beside the
+  # determined count
+  p2.pinned(s, name, fix(1024n, round(cons.of(s), (None{}, (Map.new(&2, Pt), (Set.new(), (0, (0, 0))))))))
+
+def p2.known.of(got: Maybe<&2, Pt> & U32 & U32) -> Bool:
+  # whether the name resolved at all
+  match got:
+    case (Some{p}, _):
+      True{}
+    case (None{}, _):
+      False{}
+
+def p2.x.of.pt(p: Pt) -> U32:
+  match p:
+    case Pt{x, _}:
+      U32.div(x, 65536)
+
+def p2.x.of(got: Maybe<&2, Pt> & U32 & U32) -> U32:
+  # the x coordinate, unscaled - 0 when the name never resolved
+  match got:
+    case (Some{p}, _):
+      p2.x.of.pt(p)
+    case (None{}, _):
+      0
+
+def p2.y.of.pt(p: Pt) -> U32:
+  match p:
+    case Pt{_, y}:
+      U32.div(y, 65536)
+
+def p2.y.of(got: Maybe<&2, Pt> & U32 & U32) -> U32:
+  # the y coordinate, unscaled - 0 when the name never resolved
+  match got:
+    case (Some{p}, _):
+      p2.y.of.pt(p)
+    case (None{}, _):
+      0
+
+def p2.xr.of.pt(p: Pt) -> U32:
+  match p:
+    case Pt{x, _}:
+      U32.mod(x, 65536)
+
+def p2.xr.of(got: Maybe<&2, Pt> & U32 & U32) -> U32:
+  # the x remainder: 0 when the coordinate is whole
+  match got:
+    case (Some{p}, _):
+      p2.xr.of.pt(p)
+    case (None{}, _):
+      0
+
+def p2.yr.of.pt(p: Pt) -> U32:
+  match p:
+    case Pt{_, y}:
+      U32.mod(y, 65536)
+
+def p2.yr.of(got: Maybe<&2, Pt> & U32 & U32) -> U32:
+  # the y remainder: 0 when the coordinate is whole
+  match got:
+    case (Some{p}, _):
+      p2.yr.of.pt(p)
+    case (None{}, _):
+      0
+
+def p2.conflict.of(got: Maybe<&2, Pt> & U32 & U32) -> U32:
+  # the verify conflicts: fully-pinned instructions that disagree
+  match got:
+    case (_, (cf, _)):
+      cf
+
+def p2.determined.of(got: Maybe<&2, Pt> & U32 & U32) -> U32:
+  # how many columns the elimination solved
+  match got:
+    case (_, (_, n)):
+      n
+
+def part2(s: String) -> Maybe<&2, Pt> & U32 & U32:
+  # the X's point, with the document's diagnostics
+  p2.of(s, "X")
 
 # ---- the run --------------------------------------------------------------------------------
 
@@ -829,8 +1589,59 @@ def p1.print(got: Maybe<&2, Pt> & U32 & U32 & U32) -> IO(Unit):
     case (None{}, rest):
       p1.print.none(rest)
 
+def p2.print.diags(rest: U32 & U32) -> IO(Unit):
+  # the tripwires beside the solved count - a healthy document reads
+  # zero conflicts
+  match rest:
+    case (cf, n):
+      IO.print(" (verify conflicts: " ++ U32.show(cf)
+        ++ ", determined: " ++ U32.show(n) ++ ")")
+
+def p2.print.whole(x: U32, y: U32, rest: U32 & U32) -> IO(Unit):
+  do IO<Unit>:
+    IO.print("part 2: " ++ U32.show(U32.div(x, 65536)) ++ "," ++ U32.show(U32.div(y, 65536)))
+    p2.print.diags(rest)
+
+def p2.print.raw(+x: U32, +y: U32, rest: U32 & U32) -> IO(Unit):
+  # a point the scale cannot show whole - loud, not silently floored;
+  # each coordinate read twice below, so +
+  do IO<Unit>:
+    IO.print("part 2: NOT WHOLE - scaled " ++ U32.show(x) ++ "," ++ U32.show(y)
+      ++ " (x remainder " ++ U32.show(U32.mod(x, 65536))
+      ++ ", y remainder " ++ U32.show(U32.mod(y, 65536)) ++ ")")
+    p2.print.diags(rest)
+
+def p2.print.at(whole: Bool, x: U32, y: U32, rest: U32 & U32) -> IO(Unit):
+  match whole:
+    case True{}:
+      p2.print.whole(x, y, rest)
+    case False{}:
+      p2.print.raw(x, y, rest)
+
+def p2.print.check(+x: U32, +y: U32, rest: U32 & U32) -> IO(Unit):
+  p2.print.at(Bool.and(U32.is_zero(U32.mod(x, 65536)), U32.is_zero(U32.mod(y, 65536))), x, y, rest)
+
+def p2.print.pt(p: Pt, rest: U32 & U32) -> IO(Unit):
+  match p:
+    case Pt{x, y}:
+      p2.print.check(x, y, rest)
+
+def p2.print.none(rest: U32 & U32) -> IO(Unit):
+  do IO<Unit>:
+    IO.print("part 2: X unresolved")
+    p2.print.diags(rest)
+
+def p2.print(got: Maybe<&2, Pt> & U32 & U32) -> IO(Unit):
+  # the answer, or its loud absence, beside the tripwires
+  match got:
+    case (Some{p}, rest):
+      p2.print.pt(p, rest)
+    case (None{}, rest):
+      p2.print.none(rest)
+
 def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
-    text : String <- H.read_file(H.input_path(args, "d07/sample.txt"), 100000)
+    +text : String <- H.read_file(H.input_path(args, "d07/sample.txt"), 100000)
     p1.print(part1(text))
+    p2.print(part2(text))

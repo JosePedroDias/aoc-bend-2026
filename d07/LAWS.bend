@@ -183,3 +183,154 @@ law the_line_order_never_matters:
 
 law the_line_order_never_matters_column:
   {D.p1.y.of(D.part1(shuffled())) == 13797 : U32}
+
+# --- part 2 ---------------------------------------------------------------------------------------------
+#
+# The statement offers no part-2 sample; the laws are synthetic, each
+# a document propagation cannot finish but elimination solves. The
+# X itself only exists in the real input - on the sample document
+# part 2 answers unknown, which is itself the law.
+
+def cycle() -> String:
+  # an offset and a midpoint over the same three names - a cycle no
+  # single instruction can fire, anchored at the far end
+  "C is at 5,5\nB is +3,+3 from A\nA is between B and C"
+
+def coincidence() -> String:
+  # the same offset claimed from two references: the references
+  # coincide, and only the coincidence pins the chain
+  "A is +5,+5 from B\nA is +5,+5 from C\nC is between B and D\nD is at 8,8"
+
+def halved() -> String:
+  # a half through the elimination: D between A and C, A itself solved
+  "C is at 4,4\nB is +1,+1 from A\nA is between B and C\nD is between A and C"
+
+def negative() -> String:
+  # the same cycle, the offset negative: the row's right-hand side is
+  # the offset's true value, signs and all, and the solved negatives
+  # come back as the wrap
+  "C is at 5,5\nB is -3,-7 from A\nA is between B and C"
+
+# 2A = B + C and B = A + (3,3) give A = C + (3,3) = (8,8).
+law p2_the_cycle_solves_a:
+  {D.p2.x.of(D.p2.of(cycle(), "A")) == 8 : U32}
+
+law p2_the_cycle_solves_a_column:
+  {D.p2.y.of(D.p2.of(cycle(), "A")) == 8 : U32}
+
+# B = A + (3,3) = (11,11).
+law p2_the_cycle_solves_b:
+  {D.p2.x.of(D.p2.of(cycle(), "B")) == 11 : U32}
+
+law p2_the_cycle_solves_b_column:
+  {D.p2.y.of(D.p2.of(cycle(), "B")) == 11 : U32}
+
+# Part 1 cannot crack it: only C pins, A and B stay unknown.
+law p2_the_cycle_stalls_propagation:
+  {D.p1.known.of(D.p1.of(cycle(), "A")) == False{} : Bool}
+
+law p2_the_cycle_verifies_clean:
+  {D.p2.conflict.of(D.p2.of(cycle(), "A")) == 0 : U32}
+
+# 2A = B + C and B = A + (-3,-7) give A = (2,-2), B = (-1,-9): the
+# solved negatives are the wrap (65534 is -2 in 2^16ths, 65527 is -9).
+law p2_a_negative_offset_solves_a:
+  {D.p2.x.of(D.p2.of(negative(), "A")) == 2 : U32}
+
+law p2_a_negative_offset_solves_a_column:
+  {D.p2.y.of(D.p2.of(negative(), "A")) == 65534 : U32}
+
+law p2_a_negative_offset_solves_b:
+  {D.p2.x.of(D.p2.of(negative(), "B")) == 65535 : U32}
+
+law p2_a_negative_offset_solves_b_column:
+  {D.p2.y.of(D.p2.of(negative(), "B")) == 65527 : U32}
+
+law p2_a_negative_offset_stalls_propagation:
+  {D.p1.known.of(D.p1.of(negative(), "A")) == False{} : Bool}
+
+# B = A - (5,5) and C = A - (5,5) make B = C; then C = mid(B, D) =
+# mid(C, D) pins C = D = (8,8), and A = (13,13).
+law p2_the_coincidence_solves_a:
+  {D.p2.x.of(D.p2.of(coincidence(), "A")) == 13 : U32}
+
+law p2_the_coincidence_solves_a_column:
+  {D.p2.y.of(D.p2.of(coincidence(), "A")) == 13 : U32}
+
+law p2_the_coincidence_solves_b:
+  {D.p2.x.of(D.p2.of(coincidence(), "B")) == 8 : U32}
+
+law p2_the_coincidence_stalls_propagation:
+  {D.p1.known.of(D.p1.of(coincidence(), "A")) == False{} : Bool}
+
+law p2_the_coincidence_verifies_clean:
+  {D.p2.conflict.of(D.p2.of(coincidence(), "A")) == 0 : U32}
+
+# A = (5,5), so D = mid(A, C) = (4.5, 4.5): the half survives the
+# snap and the verify whole.
+law p2_the_half_survives_the_snap:
+  {D.p2.x.of(D.p2.of(halved(), "D")) == 4 : U32}
+
+law p2_the_half_keeps_its_remainder:
+  {D.p2.xr.of(D.p2.of(halved(), "D")) == 32768 : U32}
+
+law p2_the_half_verifies_clean:
+  {D.p2.conflict.of(D.p2.of(halved(), "D")) == 0 : U32}
+
+# The elimination subsumes propagation: the sample's SHOVEL, again.
+law p2_the_sample_shovel_row:
+  {D.p2.x.of(D.p2.of(sample(), "SHOVEL")) == 10185 : U32}
+
+law p2_the_sample_shovel_column:
+  {D.p2.y.of(D.p2.of(sample(), "SHOVEL")) == 13797 : U32}
+
+# The sample document holds no X at all.
+law p2_the_sample_has_no_x:
+  {D.p2.known.of(D.part2(sample())) == False{} : Bool}
+
+# The empty document pins nothing, propagation or not.
+law p2_an_empty_document_answers_unknown:
+  {D.p2.known.of(D.part2("")) == False{} : Bool}
+
+# The decoy stays unknown through the elimination too.
+law p2_the_decoy_stays_unknown:
+  {D.p2.known.of(D.p2.of(sample(), "G")) == False{} : Bool}
+
+# --- the fixed point -----------------------------------------------------------------------------------
+#
+# The elimination's arithmetic in its own right: exact 2^4 fixed point
+# over U32, the wrap the sign. The subtle rule is the shift: a
+# high-bit value is a negative one, and its true half keeps the
+# weight the wrap carried - the arithmetic shift, not the floor.
+
+# One at the scale is 16; negated, the wrap.
+law p2_one_at_the_scale_is_sixteen:
+  {D.p2.signed(1, False{}) == 16 : U32}
+
+law p2_the_wrap_is_the_sign:
+  {D.p2.signed(1, True{}) == 4294967280 : U32}
+
+# 2 * 3 = 6: the scale-256 product comes back to the scale.
+law p2_the_product_comes_back_to_the_scale:
+  {D.p2.mul(32, 48) == 96 : U32}
+
+# -2 * 3 = -6: a high-bit product shifts truly (4294967200 is -96).
+law p2_a_negative_product_shifts_truly:
+  {D.p2.mul(4294967264, 48) == 4294967200 : U32}
+
+# -96 halved is -48, not the floor's 2147483600: the halving respects
+# the wrap.
+law p2_the_halving_respects_the_wrap:
+  {D.p2.halve(4294967200) == 4294967248 : U32}
+
+# 3 / (1/4) = 12: the division walks the head's own exponent.
+law p2_the_division_walks_the_exponent:
+  {D.p2.div(48, 4) == 192 : U32}
+
+# 1 / (-1/8) = -8: the head's sign applied on the way in.
+law p2_the_division_applies_the_head_s_sign:
+  {D.p2.div(16, 4294967294) == 4294967168 : U32}
+
+# A half lifts to part 1's scale whole: 32768 is the half there.
+law p2_the_snap_lifts_a_half:
+  {D.p2.snap(8) == 32768 : U32}

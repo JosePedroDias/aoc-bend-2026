@@ -137,3 +137,41 @@ recursive code.
     are tail-recursive and safe. Keep `String.split` for words and
     lines well under ~10 KB. (Found while writing d06's parse; the
     probe text is gone, the fact stays.)
+
+17. **The checker reduces no `F32` operation — a law over a float
+    pipeline can never gate.** The proof normalizer stops at
+    `F32.add`/`sub`/`mul`/`div`/`round` terms, so a `{==}` law whose
+    observed side runs through a float cannot reduce to its literal
+    and fails no matter how true it is at runtime (d07's first part-2
+    gate: the cycle law's expected side stuck at
+    `F32.div(2.0, F32.sub(0.0, 1.0))` while the observed side read
+    `8`). Exact integer arithmetic is the only lane that gates:
+    d07's elimination moved to 2^4 fixed point over `U32`, where
+    every operation reduces and the arithmetic itself is law-pinned.
+    (Found while gating d07's part 2; the float pipeline is gone,
+    the fact stays.)
+
+18. **The `U32` wrap is the sign — but a right shift must restore the
+    wrap's weight by hand.** Mod 2^32 a high-bit value *is* its
+    negative for `+`, `-` and `*` (part 1's `off.add` already leans
+    on it), yet `U32.div` floors *unsigned*: halving a high-bit value
+    silently drops 2^31, and a divide-by-16 drops 2^32 − 2^28. The
+    arithmetic shift restores it — `(x div 2) + 2^31` once halved,
+    the fold's scale-shift adding back `2^32 − 2^28` — and d07 pins
+    both as laws (`p2_the_halving_respects_the_wrap`). The floor's
+    error is silent and sign-shaped: a negative quotient shifts into
+    a plausible-looking wrong value. (Found while writing d07's
+    fixed-point elimination; the probe is gone, the fact stays.)
+
+19. **A pattern binding that is never read is not an error — and that
+    is where a sign can hide.** The checker accepts unused
+    constructor fields, so `Off{k, nx, dx, ny, dy, r}` can bind the
+    negation flags and drop them: d07's first part 2 built every
+    offset row as `+dx, +dy` because `nx`/`ny` were never applied,
+    and every synthetic law used positive offsets, so nothing caught
+    it until the real input answered wrong. The fix is a law the bug
+    cannot pass (`p2_a_negative_offset_solves_a`: a negative offset
+    through the cycle — the solved negatives come back as the wrap,
+    65534 is -2 in 2^16ths). Prefer a law that exercises the sign
+    over a comment that promises it. (Found while debugging d07's
+    part 2; the unsigned-offset build is gone, the fact stays.)
