@@ -12,7 +12,8 @@ import ./run.bend as D
 # synthetic probes beyond the statement: the boundary the growth
 # stops at, the line order, a seed already long enough, a password at
 # the first letter, and a two-letter seed grown to its window's own
-# tight boundary.
+# tight boundary. Part 2 adds its own surface: the 64-bit kit, the
+# trace's hops, and the protocol's shifted example in full.
 
 def sample() -> String:
   # the statement's sample file, verbatim
@@ -133,3 +134,111 @@ law the_password_can_start_at_the_first_letter:
 law a_two_letter_seed_grows_to_its_boundary:
   {D.part1("Seed: ab\nPassword start: 3\nPassword length: 2")
     == "aa" : String}
+
+# --- part 2 ------------------------------------------------------------------------------
+#
+# The warden's protocol adds 10^14 to the start: the grown string is
+# past storing - and the positions past a U32 - so the password is
+# traced letter by letter, each position hopping back through the
+# step that wrote it to the seed. The laws pin the 64-bit kit first,
+# then the trace's own hops on the sample's published positions, then
+# the deep path - the protocol's own example in full, eight letters
+# each traced from 10^14 down to the seed.
+
+# The carry crosses the word boundary; the borrow crosses back.
+law p2_the_carry_crosses_the_word_boundary:
+  {D.big.add(D.Big{0, 4294967295}, D.big.of(1)) == D.Big{1, 0} : D.Big}
+
+law p2_the_borrow_crosses_back:
+  {D.big.sub(D.Big{1, 0}, D.big.of(1)) == D.Big{0, 4294967295} : D.Big}
+
+# The high limbs decide first; the low limbs break the tie; the le
+# holds on equals.
+law p2_the_high_limbs_decide_first:
+  {D.big.is.lt(D.Big{1, 0}, D.Big{0, 4294967295}) == False{} : Bool}
+
+law p2_the_low_limbs_break_the_tie:
+  {D.big.is.lt(D.Big{1, 4}, D.Big{1, 5}) == True{} : Bool}
+
+law p2_the_le_holds_on_equals:
+  {D.big.is.le(D.Big{7, 9}, D.Big{7, 9}) == True{} : Bool}
+
+# The schoolbook: 65535*65535 stays inside a U32, 65537*65537 crosses
+# the word boundary, the extremes' product is 2^64 - 2^33 + 1.
+law p2_the_product_of_the_sixteen_bit_extremes:
+  {D.big.mul(65535, 65535) == D.Big{0, 4294836225} : D.Big}
+
+law p2_the_product_crosses_the_word_boundary:
+  {D.big.mul(65537, 65537) == D.Big{1, 131073} : D.Big}
+
+law p2_the_product_of_the_full_words:
+  {D.big.mul(4294967295, 4294967295) == D.Big{4294967294, 1} : D.Big}
+
+law p2_a_mid_size_product:
+  {D.big.mul(123456, 654321) == D.Big{18, 3470442048} : D.Big}
+
+# (2^32 + 2)/2 = 2^31 + 1: the halving brings the high limb's last
+# bit down.
+law p2_the_halving_is_exact:
+  {D.big.halve(D.Big{1, 2}) == D.Big{0, 2147483649} : D.Big}
+
+# The protocol's shift: 10^14 spelled as a product, pinned as limbs.
+law p2_the_shift_is_ten_to_the_fourteen:
+  {D.p2.shift() == D.Big{23283, 276447232} : D.Big}
+
+# The length after the sample's own ten steps is the published sixty;
+# past 2^32 the triangle still lands exactly (L_14142136 is the first
+# length past 10^14).
+law p2_the_length_after_the_sample_s_ten_steps:
+  {D.len.at(5, 10) == D.Big{0, 60} : D.Big}
+
+law p2_the_deep_triangle_lands:
+  {D.len.at(5, 14142136) == D.Big{23283, 288839553} : D.Big}
+
+# The writing step: position 60 was written by step 10 (L_10 = 60
+# exactly), one past by step 11, the seed's next letter by step 1 -
+# and the deep position 10^14+60 by step 14142136.
+law p2_the_writing_step_of_the_sample_s_password:
+  {D.written.by(D.Big{0, 60}, 5) == 10 : U32}
+
+law p2_the_writing_step_one_past:
+  {D.written.by(D.Big{0, 61}, 5) == 11 : U32}
+
+law p2_the_first_step_writes_the_seed_s_next_letter:
+  {D.written.by(D.Big{0, 6}, 5) == 1 : U32}
+
+law p2_the_deep_writing_step:
+  {D.written.by(D.Big{23283, 276447292}, 5) == 14142136 : U32}
+
+# The hops: 60 was step 10's last letter and traces to position 10;
+# 10 was step 3's second and traces to 4 - inside the seed; the deep
+# position traces to 26534397, one hop down from 10^14.
+law p2_the_first_hop_of_the_password_s_first_letter:
+  {D.trace.back(D.Big{0, 60}, 5, 10) == D.Big{0, 10} : D.Big}
+
+law p2_the_second_hop_lands_in_the_seed:
+  {D.trace.back(D.Big{0, 10}, 5, 3) == D.Big{0, 4} : D.Big}
+
+law p2_the_deep_hop:
+  {D.trace.back(D.Big{23283, 276447292}, 5, 14142136) == D.Big{0, 26534397} : D.Big}
+
+# The traced password agrees with part 1's grown string letter for
+# letter - the sample's own unshifted password - and a password
+# inside the seed never hops at all.
+law p2_the_zero_shift_agrees_with_part_1:
+  {D.p2.of("abcde", D.Big{0, 60}, 8n) == "dceacbed" : String}
+
+law p2_the_password_can_live_in_the_seed:
+  {D.p2.of("abcde", D.Big{0, 2}, 3n) == "bcd" : String}
+
+# The protocol's own example, gated one letter deep first: the file's
+# parameters read, the start shifted by 10^14, the letter traced.
+law p2_the_new_protocol_traces_deep:
+  {D.part2("Seed: abcde\nPassword start: 60\nPassword length: 1")
+    == "e" : String}
+
+# The protocol's own example in full: "you can find the correct
+# password ... edebcaac". Eight letters, each traced from 10^14 and
+# past it down to the seed - the whole deep pipeline, gated.
+law p2_the_shifted_sample_answers_edebcaac:
+  {D.part2(sample()) == "edebcaac" : String}
