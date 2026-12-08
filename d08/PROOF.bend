@@ -2,11 +2,77 @@ import Base
 import ./LAWS.bend as L
 
 # ===================================================================
-# The proofs of the laws in LAWS.bend, and this folder's own gate.
+# The proofs of the laws in LAWS.bend, and this folder's gate.
 # ===================================================================
 # Each law is a closed computation: both sides normalize to the same
-# term, so reflexivity ({==}) proves it. `bend d01/PROOF.bend` checks
-# the day and what it imports - run it when d01 changes.
+# term, so reflexivity ({==}) proves it. `bend d08/PROOF.bend` checks
+# the day and what it imports - run it when d08 changes.
 
-#def L.the_trailing_newline_is_not_an_id():
-#  {==}
+# --- the statement's own unfolding ---
+
+def L.the_sample_file_parses():
+  {==}
+
+def L.step_1_copies_the_letters_from_the_first():
+  {==}
+
+def L.step_2_copies_the_letters_from_the_second():
+  {==}
+
+def L.step_3_copies_the_letters_from_the_third():
+  {==}
+
+def L.step_4_copies_the_letters_from_the_fourth():
+  {==}
+
+def L.step_5_copies_the_letters_from_the_fifth():
+  {==}
+
+def L.step_6_copies_the_letters_from_the_sixth():
+  {==}
+
+def L.step_7_copies_the_letters_from_the_seventh():
+  {==}
+
+def L.step_8_copies_the_letters_from_the_eighth():
+  {==}
+
+def L.step_9_copies_the_letters_from_the_ninth():
+  {==}
+
+def L.step_10_copies_the_letters_from_the_tenth():
+  {==}
+
+def L.step_11_copies_the_letters_from_the_eleventh():
+  {==}
+
+def L.the_growth_reaches_the_published_string():
+  {==}
+
+def L.the_growth_stops_the_moment_the_boundary_is_reached():
+  {==}
+
+def L.one_letter_past_the_boundary_costs_one_step():
+  {==}
+
+def L.the_password_is_read_from_the_start_for_len():
+  {==}
+
+def L.the_sample_password():
+  {==}
+
+# --- order ---
+
+def L.the_line_order_never_matters():
+  {==}
+
+# --- the degenerate cases ---
+
+def L.a_seed_already_long_enough_grows_not():
+  {==}
+
+def L.the_password_can_start_at_the_first_letter():
+  {==}
+
+def L.a_two_letter_seed_grows_to_its_boundary():
+  {==}
