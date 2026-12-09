@@ -172,6 +172,40 @@ boards, each running the whole bank. The real input answers the
 prototype's number (never committed), interpreted in 1.5 s, compiled
 in 0.8 s.
 
+## The picture
+
+`viz.bend` draws the boards the answers measure - the statement's
+glyphs as actual pipes: `-` a horizontal segment, `|` vertical, `F`
+down-to-right, `7` down-to-left, `L` up-to-right, `J` up-to-left.
+One PPM per part: `viz1` the board part 1 measures (its sweep's
+deduction - the damaged traces that survive score nothing, drawn as
+small warm dots), `viz2` the board part 2 measures (the repair -
+every trace a pipe, together one single closed loop). Each cell
+strokes its two connections from its own center to its own edge
+midpoints, so adjacent cells' halves join at the shared edge into
+continuous pipes and no stroke ever crosses into a neighbor - the
+dots stay clean. Obstructions are solid slate blocks. The canvas
+scales to the board: 48 pixels a cell on the statement's samples,
+5 on the real 140×140 mainboard, rounded up to a power of two for
+the quadtree. The caption over each board is its own answer, in
+microseconds - the picture is what the number counts.
+
+The search runs here a second time: run.bend's own driver answers
+the score, and its `Job` ferries a `Maybe<&2, Score>` - a board cannot
+ride it - so viz's driver is its own worklist (`VJ`/`VN`, a `VFin`
+carrying the repaired board) over the same imported machinery: the
+records, the folds, the union-find, the pick and ban chains, the
+pass driver are all run.bend's own defs, and the arrays ride the
+pairs their operations answer, so nothing is deduced or cloned that
+need not be. `sips -s format png` turns the PPMs into viewable
+PNGs (the repo ignores both).
+
+| run call | wall | peak memory |
+|---|---|---|
+| `bend d09/viz.bend` (interpreted, the 6×6) | 0.5 s | ~420 MB |
+| `bend d09/viz.bend d09/input.txt` (interpreted) | 2.1 s | ~1.3 GB |
+| `./d09/viz d09/input.txt` (compiled) | 1.2 s | 122 MB |
+
 ## Time and memory, measured
 
 The day as shipped (both parts), peak resident set size in brackets -
@@ -189,6 +223,8 @@ is the program alone:
 
 - `run.bend` — the parse, part 1's deduction, the score, and both
   parts (part 2 the repair search, see above)
+- `viz.bend` — the boards the answers measure, drawn as the
+  statement's glyphs (see "The picture")
 - `LAWS.bend` / `PROOF.bend` — the gate: thirty-two laws over the
   statement's boards and totals, the statement's 26×3 position-factor
   example, the synthetic probes, the score's own arithmetic, and the
@@ -203,4 +239,7 @@ bend d09/PROOF.bend                      # the day's gate: thirty-two laws
 bend d09/run.bend                        # the 6×6 walkthrough board (290521)
 bend d09/run.bend d09/sample10x10a.txt   # the 10×10 board (1853455)
 bend d09/run.bend d09/input.txt          # the real mainboard
+bend d09/viz.bend                        # the 6×6 measured, drawn -> viz1/viz2.ppm
+bend d09/viz.bend d09/input.txt          # the real mainboard measured, drawn
+sips -s format png d09/viz1.ppm --out d09/viz1.png   # the PPMs as PNGs
 ```
