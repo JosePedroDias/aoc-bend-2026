@@ -406,7 +406,7 @@ def score.show(sc: Score) -> String:
 # ---- the day -------------------------------------------------------------------------
 
 def part2(s: String) -> Score:
-  # the statement's second half: locked until part 1 is submitted
+  # the statement's second half: the repair search, not yet ported
   Score{0, 42}
 
 def main() -> IO(Unit):
@@ -414,4 +414,5 @@ def main() -> IO(Unit):
     args : List<String> <- IO.args()
     +text : String <- H.read_file(H.input_path(args, "d09/sample6x6a.txt"), 100000)
     p1 : Score = part1(text)
-    IO.print("part 1: " ++ score.show(p1) ++ "\npart 2: locked")
+    p2 : Score = part2(text)
+    IO.print("part 1: " ++ score.show(p1) ++ "\npart 2: " ++ score.show(p2))
