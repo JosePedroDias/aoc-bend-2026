@@ -59,6 +59,20 @@ def L.a_two_by_two_deduces_a_closed_loop():
 def L.the_closed_loop_costs_20060():
   {==}
 
+# --- the statement's second half: the repair ---
+
+def L.the_walkthroughs_repair_costs_662985_microseconds():
+  {==}
+
+def L.the_larger_boards_repair_costs_2663193_microseconds():
+  {==}
+
+def L.the_tiny_boards_repair_costs_the_same():
+  {==}
+
+def L.the_two_by_two_repair_costs_the_same():
+  {==}
+
 # --- the score's own arithmetic ---
 
 def L.the_carry_crosses_at_a_billion():

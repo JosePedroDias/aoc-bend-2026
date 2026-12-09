@@ -12,7 +12,8 @@ import ./run.bend as D
 # published deduction (sample10x10a/b.txt), the tiny 3x3, and the
 # statement's own 26x3 position-factor example - plus synthetic probes
 # beyond the statement: the degenerate boards, the blocked arm, the
-# closed loop, and the score's own arithmetic.
+# closed loop, the score's own arithmetic, and - since the port landed -
+# the repair itself: part 2's answer pinned over the statement's boards.
 
 def sample.walk() -> String:
   # the statement's first board, verbatim (sample6x6a.txt)
@@ -120,6 +121,29 @@ law a_two_by_two_deduces_a_closed_loop:
 
 law the_closed_loop_costs_20060:
   {D.part1("..\n..") == D.Score{0, 20060} : D.Score}
+
+# --- the statement's second half: the repair -----------------------------------
+#
+# Part 2's search gated over the statement's boards. These run the
+# whole bank - the free records, the definite unions, the passes, the
+# branches, the completion - and pin the repair's print time board by
+# board: the walkthrough's 662985, the larger board's 2663193, and the
+# degenerate ones (a board with no free cells needs no repair, so its
+# answer is its part 1; the two-by-two's loop the sweep itself closes).
+# The values came out of the python prototype this port was diffed
+# against and its independent repair checker, both retired since.
+
+law the_walkthroughs_repair_costs_662985_microseconds:
+  {D.part2(sample.walk()) == D.Score{0, 662985} : D.Score}
+
+law the_larger_boards_repair_costs_2663193_microseconds:
+  {D.part2(sample.large()) == D.Score{0, 2663193} : D.Score}
+
+law the_tiny_boards_repair_costs_the_same:
+  {D.part2(sample.tiny()) == D.Score{0, 50104} : D.Score}
+
+law the_two_by_two_repair_costs_the_same:
+  {D.part2("..\n..") == D.Score{0, 20060} : D.Score}
 
 # --- the score's own arithmetic ----------------------------------------------
 #
