@@ -60,3 +60,25 @@ def L.the_sample_answers_48384():
 
 def L.an_empty_expanse_answers_one():
   {==}
+
+# --- part 2: the statement's own broadcast answers -------------------
+#
+# Deliberately not gated here - the region searches are minutes under
+# the normalizer; the run checks them (bend d10/run.bend: 11424).
+
+# --- part 2, beyond the statement ---
+
+def L.one_instruction_moves_two_robots():
+  {==}
+
+def L.their_separate_walks_answer_two():
+  {==}
+
+def L.a_waiting_robot_never_counts():
+  {==}
+
+def L.a_lone_robot_broadcasts_its_walk():
+  {==}
+
+def L.an_empty_expanse_broadcasts_one():
+  {==}

@@ -114,3 +114,43 @@ law the_sample_answers_48384:
 # An empty expanse holds no region: the empty product answers one.
 law an_empty_expanse_answers_one:
   {D.part1("") == "1" : String}
+
+# --- part 2: the statement's own broadcast answers -------------------
+#
+# The statement's own broadcast claims - the three regions' 21, 16 and
+# 34 instructions, and the product 11424 - are deliberately NOT laws
+# here: the broadcast search's profile build alone costs the gate
+# about a second per cell under the proof normalizer (measured: one
+# profile.of is 1s, forty are 40s), so a single region law would run
+# the gate minutes. They are checked by the day's own run instead -
+# `bend d10/run.bend` prints part 2: 11424 on the statement's sample
+# (d05 set the pattern: its part-2 closure law moved to the run). The
+# laws below keep the gate's fast, falsifiable subset: the broadcast's
+# own semantics on tiny expanses.
+
+# --- part 2, beyond the statement ---
+
+# The broadcast is one instruction for every robot at once: two
+# robots, each one step from its shelter, answer ONE - not the two of
+# their separate walks.
+law one_instruction_moves_two_robots:
+  {D.part2("#######\n#@S#@S#\n#######") == "1" : String}
+
+# Their separate walks answer two - the broadcast halves it.
+law their_separate_walks_answer_two:
+  {D.part1("#######\n#@S#@S#\n#######") == "2" : String}
+
+# A robot blocked by a crystal waits - and a robot on a shelter with
+# a crystal behind it stays put under the letters that move the
+# other: four instructions, the far robot's own walk.
+law a_waiting_robot_never_counts:
+  {D.part2("##########\n#@...S#@S##\n##########") == "4" : String}
+
+# A lone robot's broadcast is just its walk.
+law a_lone_robot_broadcasts_its_walk:
+  {D.part2("######\n#@..S#\n######") == "3" : String}
+
+# An empty expanse holds no region: the empty product answers one.
+law an_empty_expanse_broadcasts_one:
+  {D.part2("") == "1" : String}
+
