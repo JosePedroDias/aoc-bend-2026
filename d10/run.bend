@@ -22,6 +22,7 @@ import ../helpers.bend as H
 #
 #   bend d10/run.bend
 #   bend d10/run.bend d10/input.txt
+#   bend d10/run.bend d10/input.txt words    (the regions' solving words too)
 #
 #   bend d10/PROOF.bend
 
@@ -494,21 +495,29 @@ def robot.dist.at(s: String, i: U32) -> U32:
 # one, so f = g + h never falls - the priority queue is a ring of
 # THREE buckets (f, f+1, f+2) that turns when cur empties.
 #
-type Entry is Data:
-  Ent{key: String, g: U32, h: U32}
-
 # The goal is caught at PUSH time: a successor that IS the goal state
-# records its depth in the state's `best` field and pushes nothing;
-# every other push with f at or past `best` is suppressed (nothing at
+# records its depth in the state's `best` field and its word - the
+# letters that reached it - in `solved`, and pushes nothing; every
+# other push with f at or past `best` is suppressed (nothing at
 # f >= best can beat it, and the optimal path rides at f = best
 # exactly, pushed before best was set). The ring empties once f
-# catches up with best - the answer is best, an empty ring with no
-# best the dead unreachable case (sealed components always reach their
-# shelters). Visited marks at pop, never at push: a state first pushed
-# along a dearer f may be re-pushed along a cheaper one before it
-# pops. All verdicts ride as arguments (Bool.pick folds them into
-# values), so the loop is one recursive def over leaves - the regions
-# themselves still spell each other as parallel calls.
+# catches up with best - the answer is best and the word, an empty
+# ring with no best the dead unreachable case (sealed components
+# always reach their shelters). Visited marks at pop, never at push:
+# a state first pushed along a dearer f may be re-pushed along a
+# cheaper one before it pops. All verdicts ride as arguments
+# (Bool.pick folds them into values), so the loop is one recursive def
+# over leaves - the regions themselves still spell each other as
+# parallel calls.
+#
+# The word: every entry carries its path's letters, consed in reverse
+# (Strings are Data: one shared node per push, the parent's tail
+# shared) - the first goal push is an optimal one, and its word,
+# turned around once at the ring's end, is the region's solving
+# sequence (`bc.word`, the viz's face).
+
+type Entry is Data:
+  Ent{key: String, g: U32, h: U32, word: String}
 
 def step.at.got(p: U32, p2: U32, got: Set() & Bool) -> Set() & U32:
   # the walls' verdict beside the walls themselves: a crystal keeps the
@@ -542,6 +551,14 @@ def bc.key.of(chars: List<&2, Char>, acc: String) -> String:
       acc
     case Con{h, t}:
       bc.key.of(t, SCon{h, acc})
+
+def bc.rev(s: String, acc: String) -> String:
+  # the string's chars consed onto the accumulator: it turns around
+  match s:
+    case SNil{}:
+      acc
+    case SCon{h, t}:
+      bc.rev(t, SCon{h, acc})
 
 def bc.move.step(acc: List<&2, Char>, got: Set() & U32) -> Set() & List<&2, Char>:
   # one robot's verdict: its new position consed onto the bag
@@ -723,154 +740,179 @@ def bc.hval(key: String, arr: Array<U32>, +cap: U32) -> Array<U32> & U32:
 
 # ---- the ring: three buckets, f, f+1 and f+2 ------------------------------------
 
-def bc.bucket(delta: U32, +key2: String, +g2: U32, +h2: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, best: U32, visited: Set(), arr: Array<U32>, walls: Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.lc(d: U32) -> Char:
+  # the letter's spelling: the instruction word's char
+  match d:
+    case 0:
+      'U'
+    case 1:
+      'D'
+    case 2:
+      'L'
+    case _:
+      'R'
+
+def bc.bucket(delta: U32, +key2: String, +g2: U32, +h2: U32, +word2: String, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, best: U32, solved: String, visited: Set(), arr: Array<U32>, walls: Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # the successor's bucket by its offset from the current f: cur, next
   # or next2. A step raises g by one and moves the bound by at most
   # one, so the offset is 0, 1 or 2 - a bigger one is the dead
   # impossible case
   match delta:
     case 0:
-      (Con{Ent{key2, g2, h2}, cur}, (nxt, (nxt2, (best, (visited, (arr, walls))))))
+      (Con{Ent{key2, g2, h2, word2}, cur}, (nxt, (nxt2, (best, (solved, (visited, (arr, walls)))))))
     case 1:
-      (cur, (Con{Ent{key2, g2, h2}, nxt}, (nxt2, (best, (visited, (arr, walls))))))
+      (cur, (Con{Ent{key2, g2, h2, word2}, nxt}, (nxt2, (best, (solved, (visited, (arr, walls)))))))
     case 2:
-      (cur, (nxt, (Con{Ent{key2, g2, h2}, nxt2}, (best, (visited, (arr, walls))))))
+      (cur, (nxt, (Con{Ent{key2, g2, h2, word2}, nxt2}, (best, (solved, (visited, (arr, walls)))))))
     case _:
-      (cur, (nxt, (nxt2, (best, (visited, (arr, walls))))))    # dead: unreachable
+      (cur, (nxt, (nxt2, (best, (solved, (visited, (arr, walls)))))))    # dead: unreachable
 
-def bc.letter.push(+key2: String, +g: U32, +h: U32, +h2: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, visited: Set(), arr: Array<U32>, walls: Set(), hit: Bool, allow: Bool) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
-  # the push verdicts: the goal's own successor records its depth in
-  # best (the smaller of the two; 0 means none yet) and pushes
-  # nothing; a suppressed successor - its f at or past best - pushes
-  # nothing; otherwise it conses onto its bucket by its offset
+def bc.push.hit(+g: U32, +word: String, +lc: Char, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, +solved: String, visited: Set(), arr: Array<U32>, walls: Set(), record: Bool) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
+  # the goal's own push: when it improves best (or sets it), its depth
+  # is recorded in best and its path's letters - the parent's word
+  # with this letter consed on - in solved; the entry itself pushes
+  # nothing
+  match record:
+    case True{}:
+      (cur, (nxt, (nxt2, (Bool.pick(U32, U32.is_eq(best, 0), (g + 1 : U32), Bool.pick(U32, U32.is_lt((g + 1 : U32), best), (g + 1 : U32), best)), (SCon{lc, word}, (visited, (arr, walls)))))))
+    case False{}:
+      (cur, (nxt, (nxt2, (best, (solved, (visited, (arr, walls)))))))
+
+def bc.letter.push(+key2: String, +g: U32, +h: U32, +h2: U32, +word: String, +lc: Char, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, +solved: String, visited: Set(), arr: Array<U32>, walls: Set(), hit: Bool, allow: Bool) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
+  # the push verdicts: the goal's own successor records its depth and
+  # its word and pushes nothing; a suppressed successor - its f at or
+  # past best - pushes nothing; otherwise it conses onto its bucket
+  # by its offset, the letter consed onto the parent's word
   match hit allow:
     case True{}, _:
-      ((cur, (nxt, (nxt2, (Bool.pick(U32, U32.is_eq(best, 0), (g + 1 : U32), Bool.pick(U32, U32.is_lt((g + 1 : U32), best), (g + 1 : U32), best)), (visited, (arr, walls)))))))
+      bc.push.hit(g, word, lc, cur, nxt, nxt2, best, solved, visited, arr, walls, Bool.or(U32.is_eq(best, 0), U32.is_lt((g + 1 : U32), best)))
     case False{}, True{}:
-      bc.bucket(((h2 + 1 : U32) - h : U32), key2, (g + 1 : U32), h2, cur, nxt, nxt2, best, visited, arr, walls)
+      bc.bucket(((h2 + 1 : U32) - h : U32), key2, (g + 1 : U32), h2, SCon{lc, word}, cur, nxt, nxt2, best, solved, visited, arr, walls)
     case False{}, False{}:
-      ((cur, (nxt, (nxt2, (best, (visited, (arr, walls)))))))
+      (cur, (nxt, (nxt2, (best, (solved, (visited, (arr, walls)))))))
 
-def bc.letter.valued(+goal: String, +cap: U32, +g: U32, +h: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, visited: Set(), walls: Set(), +key2: String, got: Array<U32> & U32) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.letter.valued(+goal: String, +cap: U32, +g: U32, +h: U32, +word: String, +lc: Char, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, +solved: String, visited: Set(), walls: Set(), +key2: String, got: Array<U32> & U32) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # the successor's bound beside the array it read: the goal and
   # suppression verdicts computed, the push decided by a leaf
   match got:
     case (arr2, +h2):
-      bc.letter.push(key2, g, h, h2, cur, nxt, nxt2, best, visited, arr2, walls, String.eq(key2, goal), Bool.or(U32.is_eq(best, 0), U32.is_lt(((g + 1 : U32) + h2 : U32), best)))
+      bc.letter.push(key2, g, h, h2, word, lc, cur, nxt, nxt2, best, solved, visited, arr2, walls, String.eq(key2, goal), Bool.or(U32.is_eq(best, 0), U32.is_lt(((g + 1 : U32) + h2 : U32), best)))
 
-def bc.letter.moved(+goal: String, +cap: U32, +g: U32, +h: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, visited: Set(), arr: Array<U32>, got: Set() & String) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.letter.moved(+goal: String, +cap: U32, +g: U32, +h: U32, +word: String, +lc: Char, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, +solved: String, visited: Set(), arr: Array<U32>, got: Set() & String) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # the moved successor beside the walls it rode: valued next
   match got:
     case (walls2, +key2):
-      bc.letter.valued(goal, cap, g, h, cur, nxt, nxt2, best, visited, walls2, key2, bc.hval(key2, arr, cap))
+      bc.letter.valued(goal, cap, g, h, word, lc, cur, nxt, nxt2, best, solved, visited, walls2, key2, bc.hval(key2, arr, cap))
 
-def bc.letter.one(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, d: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.letter.one(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, +word: String, +d: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # one successor: the state moved under the letter, valued, pushed to
   # its bucket
   match st:
-    case (cur, (nxt, (nxt2, (best, (visited, (arr, walls)))))):
-      bc.letter.moved(goal, cap, g, h, cur, nxt, nxt2, best, visited, arr, bc.move(walls, w, key, d))
+    case (cur, (nxt, (nxt2, (best, (solved, (visited, (arr, walls))))))):
+      bc.letter.moved(goal, cap, g, h, word, bc.lc(d), cur, nxt, nxt2, best, solved, visited, arr, bc.move(walls, w, key, d))
 
-def bc.letters.one(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.letters.one(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, +word: String, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # the second successor (letter 1) pushed, then the last
-  bc.letter.one(w, goal, cap, key, g, h, 0, bc.letter.one(w, goal, cap, key, g, h, 1, st))
+  bc.letter.one(w, goal, cap, key, g, h, word, 0, bc.letter.one(w, goal, cap, key, g, h, word, 1, st))
 
-def bc.letters.two(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.letters.two(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, +word: String, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # the third successor (letter 2) pushed, then the remaining two
-  bc.letters.one(w, goal, cap, key, g, h, bc.letter.one(w, goal, cap, key, g, h, 2, st))
+  bc.letters.one(w, goal, cap, key, g, h, word, bc.letter.one(w, goal, cap, key, g, h, word, 2, st))
 
-def bc.letters.three(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.letters.three(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, +word: String, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # the fourth successor (letter 3) pushed, then the remaining three
-  bc.letters.two(w, goal, cap, key, g, h, bc.letter.one(w, goal, cap, key, g, h, 3, st))
+  bc.letters.two(w, goal, cap, key, g, h, word, bc.letter.one(w, goal, cap, key, g, h, word, 3, st))
 
-def bc.letters(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.letters(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, +word: String, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # a fresh state: its four successors moved, valued and pushed
-  bc.letters.three(w, goal, cap, key, g, h, st)
+  bc.letters.three(w, goal, cap, key, g, h, word, st)
 
-def bc.turn.visited(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, best: U32, arr: Array<U32>, walls: Set(), got: Set() & Bool) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.turn.visited(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, +word: String, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, best: U32, solved: String, arr: Array<U32>, walls: Set(), got: Set() & Bool) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # the visited set's verdict beside the set itself: seen - skipped;
   # fresh - joins the set and expands
   match got:
     case (visited2, True{}):
-      ((cur, (nxt, (nxt2, (best, (visited2, (arr, walls)))))))
+      (cur, (nxt, (nxt2, (best, (solved, (visited2, (arr, walls)))))))
     case (visited2, False{}):
-      bc.letters(w, goal, cap, key, g, h, (cur, (nxt, (nxt2, (best, (Set.add(visited2, key), (arr, walls)))))))
+      bc.letters(w, goal, cap, key, g, h, word, (cur, (nxt, (nxt2, (best, (solved, (Set.add(visited2, key), (arr, walls))))))))
 
-def bc.turn.entry(+w: U32, +goal: String, +cap: U32, e: Entry, cur: List<&2, Entry>, rest: List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.turn.entry(+w: U32, +goal: String, +cap: U32, e: Entry, cur: List<&2, Entry>, rest: List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # the popped entry beside the ring's tail: its key consulted against
   # the visited set
   match e rest:
-    case Ent{+key, g, +h}, (nxt, (nxt2, (best, (visited, (arr, walls))))):
-      bc.turn.visited(w, goal, cap, key, g, h, cur, nxt, nxt2, best, arr, walls, Set.has(visited, key))
+    case Ent{+key, g, +h, +word}, (nxt, (nxt2, (best, (solved, (visited, (arr, walls)))))):
+      bc.turn.visited(w, goal, cap, key, g, h, word, cur, nxt, nxt2, best, solved, arr, walls, Set.has(visited, key))
 
-def bc.process(+w: U32, +goal: String, +cap: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+def bc.process(+w: U32, +goal: String, +cap: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set():
   # one turn of the ring: the head entry judged and expanded, or the
   # ring turned (next becomes cur, next2 becomes next)
   match st:
     case (Con{e, t}, rest):
       bc.turn.entry(w, goal, cap, e, t, rest)
-    case (Nil{}, (nxt, (nxt2, (best, (visited, (arr, walls)))))):
-      (nxt, (nxt2, (Nil{}, (best, (visited, (arr, walls))))))
+    case (Nil{}, (nxt, (nxt2, (best, (solved, (visited, (arr, walls))))))):
+      (nxt, (nxt2, (Nil{}, (best, (solved, (visited, (arr, walls)))))))
 
-def bc.astar(fuel: Nat, +w: U32, +goal: String, +cap: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> U32:
+def bc.astar(fuel: Nat, +w: U32, +goal: String, +cap: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & String & Set() & Array<U32> & Set()) -> U32 & String:
   # the search's closure, one turn of the ring per fuel. An empty ring
-  # answers with the best goal push - 0, the dead unreachable case
-  # (sealed components always reach their shelters)
+  # answers with the best goal push beside its word, turned around -
+  # 0 and the empty word the dead unreachable case (sealed components
+  # always reach their shelters)
   match fuel st:
     case 0n, _:
-      0                                # dead: the fuel outlasts any search
+      (0, SNil{})                       # dead: the fuel outlasts any search
     case 1n+p, st2:
       match st2:
-        case (Nil{}, (Nil{}, (Nil{}, (best, _)))):
-          best                         # the ring is empty: the answer
+        case (Nil{}, (Nil{}, (Nil{}, (best, (solved, _))))):
+          (best, bc.rev(solved, SNil{}))    # the ring is empty: the answer and its word
         case _:
           bc.astar(p, w, goal, cap, bc.process(w, goal, cap, st2))
 
 # ---- the launch -------------------------------------------------------------------
 
-def bc.launch.h0(walls: Set(), +w: U32, +goal: String, +cap: U32, +start: String, got: Array<U32> & U32) -> U32:
+def bc.launch.h0(walls: Set(), +w: U32, +goal: String, +cap: U32, +start: String, got: Array<U32> & U32) -> U32 & String:
   # the start's bound beside the array it read: the search begins,
-  # the start the one entry of the first bucket, best empty
+  # the start the one entry of the first bucket, best empty, no word
+  # solved
   match got:
     case (arr, h0):
-      bc.astar(4194304n, w, goal, cap, ((Con{Ent{start, 0, h0}, Nil{}}, (Nil{}, (Nil{}, (0, (Set.new(), (arr, walls))))))))
+      bc.astar(4194304n, w, goal, cap, (Con{Ent{start, 0, h0, SNil{}}, Nil{}}, (Nil{}, (Nil{}, (0, (SNil{}, (Set.new(), (arr, walls))))))))
 
-def bc.launch.arrays(walls: Set(), +w: U32, +goal: String, +cap: U32, +start: String, +count: U32, got: Set() & Array<U32>) -> U32:
+def bc.launch.arrays(walls: Set(), +w: U32, +goal: String, +cap: U32, +start: String, got: Set() & Array<U32>) -> U32 & String:
   # the region's distance array beside the walls it rode: the start
   # valued
   match got:
     case (walls2, arr):
       bc.launch.h0(walls2, w, goal, cap, start, bc.hval(start, arr, cap))
 
-def bc.launch.seated(+walls: Set(), +w: U32, +goal: String, +goals: List<&2, Char>, +cap: U32, +count: U32, +start: String, seated: Bool) -> U32:
-  # an already-seated region answers zero (it holds no robot at all);
-  # otherwise the distances are built - the last robot's slice first,
-  # the offset counting down by the capacity
+def bc.launch.seated(+walls: Set(), +w: U32, +goal: String, +goals: List<&2, Char>, +cap: U32, +count: U32, +start: String, seated: Bool) -> U32 & String:
+  # an already-seated region answers zero (it holds no robot at all),
+  # the empty word; otherwise the distances are built - the last
+  # robot's slice first, the offset counting down by the capacity
   match seated:
     case True{}:
-      0
+      (0, SNil{})
     case False{}:
-      bc.launch.arrays(walls, w, goal, cap, start, count, bc.dists(goals, w, cap, ((count - 1 : U32) * cap : U32), (walls, bc.zero(((count * cap : U32) + cap : U32)))))
+      bc.launch.arrays(walls, w, goal, cap, start, bc.dists(goals, w, cap, ((count - 1 : U32) * cap : U32), (walls, bc.zero(((count * cap : U32) + cap : U32)))))
 
-def bc.launch.keys(walls: Set(), +w: U32, +goals: List<&2, Char>, cap: U32, +start: String, +goal: String) -> U32:
+def bc.launch.keys(walls: Set(), +w: U32, +goals: List<&2, Char>, cap: U32, +start: String, +goal: String) -> U32 & String:
   # the start and goal keys beside the walls: the seating checked
   bc.launch.seated(walls, w, goal, goals, cap, bc.count(goals, 0), start, String.eq(start, goal))
 
-def bc.launch.spelled(+walls: Set(), +w: U32, cap: U32, rest2: List<&2, Char> & List<&2, Char>) -> U32:
+def bc.launch.spelled(+walls: Set(), +w: U32, cap: U32, rest2: List<&2, Char> & List<&2, Char>) -> U32 & String:
   # the start and goal keys spelled (the bags turn around): the
   # seating checked, the search launched
   match rest2:
     case (+chars, +goals):
       bc.launch.keys(walls, w, goals, cap, bc.key.of(chars, SNil{}), bc.key.of(goals, SNil{}))
 
-def bc.launch.cap(+walls: Set(), +w: U32, rest: Set() & List<&2, Char> & List<&2, Char>) -> U32:
+def bc.launch.cap(+walls: Set(), +w: U32, rest: Set() & List<&2, Char> & List<&2, Char>) -> U32 & String:
   # the shelters beside the walked bags: the walls' largest index the
   # capacity
   match rest:
     case (shelters, rest2):
       bc.launch.spelled(walls, w, (bc.cap(Set.to_list(walls), 0) + 1 : U32), rest2)
 
-def bc.launched(got: Set() & Set() & List<&2, Char> & List<&2, Char>, +w: U32) -> U32:
+def bc.launched(got: Set() & Set() & List<&2, Char> & List<&2, Char>, +w: U32) -> U32 & String:
   # the walked region: the launch staged, one plain pair per def
   # (guide/dos_and_donts.md, rule 19)
   match got:
@@ -893,16 +935,33 @@ def bc.setup(robots: List<&2, U32>, +w: U32, st: Set() & Set() & List<&2, Char> 
     case Con{+r, t}, (+walls, (+shelters, (chars, goals))):
       bc.setup(t, w, bc.one.robot(walls, shelters, chars, goals, r, robot.dist(walls, shelters, w, r)))
 
-def bc.built(got: Set() & Set() & List<&2, U32> & U32) -> U32:
-  # the built region: its robots' shelters walked, the search launched
+def bc.search(got: Set() & Set() & List<&2, U32> & U32) -> U32 & String:
+  # the built region searched: its fewest broadcast instructions
+  # beside the word that solves it
   match got:
     case (walls, (shelters, (robots, w))):
       +w2 : U32 = w
       bc.launched(bc.setup(robots, w2, (walls, (shelters, (Nil{}, Nil{})))), w2)
 
+def bc.answer.best(got: U32 & String) -> U32:
+  # the search's answer pair: the count
+  match got:
+    case (best, word):
+      best
+
+def bc.word.of(got: U32 & String) -> String:
+  # the search's answer pair: the word
+  match got:
+    case (best, +word):
+      word
+
 def bc.answer(lines: List<&2, String>) -> U32:
   # the region's fewest broadcast instructions
-  bc.built(region.build(lines))
+  bc.answer.best(bc.search(region.build(lines)))
+
+def bc.word(lines: List<&2, String>) -> String:
+  # the region's fewest-instruction word - the letters that solve it
+  bc.word.of(bc.search(region.build(lines)))
 
 # ---- part 2: the answer, part 2 ------------------------------------------------------
 
@@ -932,8 +991,65 @@ def region.broadcast.at(s: String, i: U32) -> U32:
   # the i-th region's fewest broadcast instructions - the laws' face
   bc.answer(region.at(s, i))
 
+def region.word.at(s: String, i: U32) -> String:
+  # the i-th region's fewest-instruction word - the viz's face
+  bc.word(region.at(s, i))
+
+def words.go(fuel: Nat, +s: String, +i: U32, more: Bool) -> IO(Unit):
+  # the regions' words, the fuel bounding the lines (an IO loop's
+  # termination needs a shrinking argument, read left to right until
+  # it shrinks - guide/examples/files.bend, count_lines): the True
+  # verdict prints a line and walks on
+  match fuel more:
+    case 0n, _:
+      IO.pure(Unit, Unit{})                  # dead: the fuel bounds the lines
+    case 1n+q, True{}:
+      do IO<Unit>:
+        IO.print("region " ++ U32.show((i + 1 : U32)) ++ ": " ++ region.word.at(s, i) ++ "\n")
+        words.go(q, s, (i + 1 : U32), U32.is_lt((i + 1 : U32), regions.count(s)))
+    case 1n+q, False{}:
+      IO.pure(Unit, Unit{})
+
+def words.print(+s: String) -> IO(Unit):
+  # the regions' words, one line each, the region index spelled
+  words.go(U32.to_nat(regions.count(s)), s, 0, True{})
+
+def words.asked(+s: String, asked: Maybe<&1, String>) -> IO(Unit):
+  # the optional-words verdict: spelled - the regions' words printed
+  match asked:
+    case Some{w}:
+      words.print(s)
+    case None{}:
+      IO.pure(Unit, Unit{})
+
+def args.pick.go(args: List<String>, i: U32, st: String & Maybe<&1, String>) -> String & Maybe<&1, String>:
+  # the args walked once (a list is affine - one read pays for both
+  # picks): the first arg the input path, the second the words flag
+  match args i st:
+    case Nil{}, _, done:
+      done
+    case Con{h, t}, 1, (path, flag):
+      args.pick.go(t, (i + 1 : U32), (h, flag))
+    case Con{h, t}, 2, (path, flag):
+      args.pick.go(t, (i + 1 : U32), (path, Some{h}))
+    case Con{h, t}, _, (path, flag):
+      args.pick.go(t, (i + 1 : U32), (path, flag))
+
+def args.pick(args: List<String>) -> String & Maybe<&1, String>:
+  # the input path beside the optional words flag
+  args.pick.go(args, 0, ("d10/sample.txt", None{}))
+
+def main.go(got: String & Maybe<&1, String>) -> IO(Unit):
+  # the picked args: the expanse read, the answers printed, the words
+  # printed when asked
+  match got:
+    case (path, asked):
+      do IO<Unit>:
+        +text : String <- H.read_file(path, 100000)
+        IO.print("part 1: " ++ part1(text) ++ "\npart 2: " ++ part2(text))
+        words.asked(text, asked)
+
 def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
-    +text : String <- H.read_file(H.input_path(args, "d10/sample.txt"), 100000)
-    IO.print("part 1: " ++ part1(text) ++ "\npart 2: " ++ part2(text))
+    main.go(args.pick(args))

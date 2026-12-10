@@ -153,3 +153,14 @@ law a_lone_robot_broadcasts_its_walk:
 law an_empty_expanse_broadcasts_one:
   {D.part2("") == "1" : String}
 
+# --- part 2, the words ---
+
+# The word is spelled and exact: the lockstep pair's single
+# instruction is one R - both robots step right into their shelters.
+law the_lockstep_word_is_one_R:
+  {D.region.word.at("#######\n#@S#@S#\n#######", 0) == "R" : String}
+
+# A lone robot's word is its own walk, spelled: three steps right.
+law the_lone_robots_word_is_its_walk:
+  {D.region.word.at("######\n#@..S#\n######", 0) == "RRR" : String}
+

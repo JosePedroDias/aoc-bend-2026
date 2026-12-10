@@ -151,10 +151,10 @@ is the program alone):
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d10/run.bend` (interpreted, the sample) | 0.4 s | 260 MB |
-| `bend d10/run.bend d10/input.txt` (interpreted) | 30 s | — |
-| `./d10/run d10/input.txt` (compiled) | 2.3 s | 64 MB |
-| `bend d10/PROOF.bend` (the gate, 20 laws) | 10 s | 350 MB |
+| `bend d10/run.bend` (interpreted, the sample) | 0.4 s | 400 MB |
+| `bend d10/run.bend d10/input.txt` (interpreted) | 28 s | 1.3 GB |
+| `./d10/run d10/input.txt` (compiled) | 2.1 s | 66 MB |
+| `bend d10/PROOF.bend` (the gate, 22 laws) | 10 s | 410 MB |
 
 Part 2's A* is what makes the compiled run seconds: it expands only
 what the per-robot distance bound leaves within the answer (the
@@ -165,17 +165,26 @@ compiled; PARALLEL.md has the tables).
 
 - `run.bend` — the parse, the region, the walk, `Big`, part 1, and the
   A* broadcast search (the per-robot distance array, the three-bucket
-  ring, the region parallel call) for part 2
+  ring, the region parallel call, the solving word carried in every
+  entry) for part 2. A second argument spells each region's word:
+  `bend d10/run.bend d10/input.txt words`
+- `viz.bend` — the broadcast animated: per region, the word replayed
+  into one PPM per step under the input's own folder
+  (`d10/sample/r1/0000.ppm`…), the robots red on the ice, the
+  shelters warm; ffmpeg reads P3 natively (see the file's header for
+  the gif and mp4 lines)
 - `PARALLEL.md` — the search's design history: the scored draft, the
   parallel forward BFS (with the fork-spelling lesson), and the A*
   that superseded both, all measured
-- `LAWS.bend` / `PROOF.bend` — the gate: twenty laws over the
+- `LAWS.bend` / `PROOF.bend` — the gate: twenty-two laws over the
   statement's three regions (each shown alone in the statement, so
   each is its own literal), the statement's own robot walks, and
   synthetic expanses — the split regions, the summed robots, the wall
   detour, the digit order, the robotless region, and the broadcast's
   own semantics (lockstep, waiting, the lone robot, the empty
-  expanse). The part-2 region laws live with the run by design (see
+  expanse) and the word's own spelling (the lockstep R, the lone
+  robot's walk spelled). The part-2 region laws live with the run by
+  design (see
   the LAWS header): a region search walks thousands of states and the
   normalizer pays every reduction.
 - `sample.txt` — the statement's three-region expanse (products
@@ -184,7 +193,12 @@ compiled; PARALLEL.md has the tables).
 ## Commands
 
 ```sh
-bend d10/PROOF.bend                      # the day's gate: twenty laws, 10 s
+bend d10/PROOF.bend                      # the day's gate: twenty-two laws, 10 s
 bend d10/run.bend                        # the sample expanse (48384, 11424)
 ./d10/run d10/input.txt                  # the real input (compiled): seconds
+./d10/run d10/input.txt words            # the regions' solving words
+./d10/viz d10/input.txt                  # frames under d10/input/rN/, then:
+ffmpeg -framerate 3 -i d10/input/r1/%04d.ppm -vf "split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 r1.gif
+# all regions at once (each frozen seated when its word ends): see
+# viz.bend's header for the xstack line that composes d10/input/all.mp4
 ```

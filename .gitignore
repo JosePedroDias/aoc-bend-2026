@@ -11,3 +11,9 @@ d*/input.txt
 d*/run
 d*/bench
 d*/viz
+
+# the viz's frame folders and animations (generated, input-derived)
+input/
+sample/
+*.gif
+*.mp4

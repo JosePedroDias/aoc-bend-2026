@@ -82,3 +82,11 @@ def L.a_lone_robot_broadcasts_its_walk():
 
 def L.an_empty_expanse_broadcasts_one():
   {==}
+
+# --- part 2, the words ---
+
+def L.the_lockstep_word_is_one_R():
+  {==}
+
+def L.the_lone_robots_word_is_its_walk():
+  {==}
