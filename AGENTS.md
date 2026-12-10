@@ -56,6 +56,10 @@ patterns over inventing new I/O shapes:
     closure lives on).
   - `files.bend` — every `File.*` effect plus the helper kit.
   - `concurrency.bend` — `IO.fork`/`join`/`spawn`/`within` and `Chan.*`.
+  - `forks.bend` — the three fork spellings measured (parallel call
+    notation vs. tuple vs. joiner args): only the parallel call
+    notation actually runs wide, on the compiled lane; the numbers are
+    in the header and in lessons.md rule 13.
   - `process.bend` — `Process.run`, `IO.args_bytes`, `IO.pass`, `IO.pure`.
   - `network.bend` — a TCP echo server/client and UDP self-ping covering every
     `TCP.*`/`UDP.*` binding.

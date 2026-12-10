@@ -55,26 +55,15 @@ simultaneously, and the regions' answers multiply again.
 **The model.** The joint state is the tuple of the robots' positions
 — one `Char` each, spelled in robot order. Every instruction moves
 it deterministically (the components are sealed, so robots never
-meet). A plain breadth-first walk over joint states would find the
-answer, but a twelve-robot region's joint space is far too large to
-walk whole — measured in Python, the forward walk explodes past
-millions of states at a fraction of the answer's depth.
-
-So every first-visited state is **scored against the robots'
-completion profiles**: per position, the bitmasks of the 0-, 1-, 2-
-and 3-letter suffixes that drive it to its shelter (85 bits, six
-`Char`s, built by simulating all 85 suffixes per cell). A state
-whose AND-ed profile is nonzero completes in that many letters: a
-candidate `depth + min-k`, always an achievable word — the prefix
-that reached the state plus the common suffix. The answer is the
-least candidate, and the walk stops once its depth reaches it
-(deeper states can only answer deeper). The profiles carry exactly
-the common-suffix constraint a bidirectional search would have
-checked — the Python bidirectional run (forward 22 levels, backward
-3) and the scored run agree on every region — without the backward
-set's millions of states, and with no forks: the whole search is
-linear walks, so the crit-bit sets and maps ride through it as
-affine moves.
+meet), so the answer is the goal state's own breadth-first depth: a
+plain forward walk over the joint states, level by level, until the
+state where every robot sits on its own shelter appears. The first
+draft carried per-position completion profiles (the bitmasks of the
+short suffixes that drive a robot home) and scored every state
+against them — measured in Python, the scored walk visits exactly
+the states the plain walk does, so the profiles were pure overhead
+and the rewrite deleted them (PARALLEL.md's retrospective has the
+numbers).
 
 The statement's own trace is the model's fingerprint: in its
 21-instruction word, a robot leaves its shelter at instruction 16
@@ -114,14 +103,21 @@ gated:
   instructions and never joins the product.
 
 - **The broadcast search** — `step.at` is the broadcast's atom: one
-  robot, one letter, walls consulted, waits resolved. The per-position
-  profiles (`prof.*`) simulate all 85 suffixes of at most three
-  letters and pack their hits into six mask chars; the joint-state
-  walk (`bc.*`) moves whole states by walking their keys, and every
-  fresh state's profiles are AND-ed (`bc.score`) to find the fewest
-  common suffix — a candidate the walk's stop verdict closes on. The
-  letter ladder (`bc.letter` through `bc.scored.join`) is all leaves:
-  the frontier recursion is one def, so no cycle and no fork anywhere.
+  robot, one letter, walls consulted, waits resolved. The joint-state
+  walk (`bc.*`) is a level-synchronous BFS whose whole structure is
+  shaped by the one fork rule (guide/lessons.md, rule 13: a shared
+  value must be Data, and a fork is only the parallel call notation):
+  the frontier lives as chunk *strings* the dedup's own emission
+  builds (a key's chars and a separator, 1024 keys per chunk), one
+  chunk's four letters expand as a parallel call sharing the chunk
+  string and the walls text (each branch rebuilding its own walls —
+  d04's shared-document pattern), and the dedup forks the same way: the
+  visited set split into four shards by the first position's low
+  bits, each candidate routed to its shard's owner, so the arms never
+  share a Set. The region searches fork too — each region's answer
+  spelled beside the rest as a parallel call. PARALLEL.md documents
+  the design, and guide/examples/forks.bend the measured difference
+  between the spellings.
 
 ## Two bugs the laws were built to catch
 
@@ -145,20 +141,21 @@ is the program alone):
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d10/run.bend` (interpreted, the sample) | 0.4 s | 240 MB |
+| `bend d10/run.bend` (interpreted, the sample) | 1.5 s | 260 MB |
 | `bend d10/run.bend d10/input.txt` (interpreted) | hours — use the binary | — |
 | `./d10/run d10/input.txt` (compiled) | see below | — |
-| `bend d10/PROOF.bend` (the gate, 20 laws) | 25 s | 350 MB |
+| `bend d10/PROOF.bend` (the gate, 20 laws) | 11 s | 350 MB |
 
-The part-2 searches are reduction-heavy: the real input's five
-regions walk millions of joint states (the twelve-robot region
-alone), which the interpreter has no appetite for — the compiled
+The part-2 searches are reduction-heavy: the real input's regions
+walk millions of joint states (one region's joint space dwarfs the
+rest), which the interpreter has no appetite for — the compiled
 binary is the real-input path.
 
 ## Files
 
 - `run.bend` — the parse, the region, the walk, `Big`, part 1, and the
-  broadcast search (profiles, joint-state walk) for part 2
+  parallel broadcast search (chunk strings, the letter and dedup
+  forks, the region fork) for part 2
 - `LAWS.bend` / `PROOF.bend` — the gate: twenty laws over the
   statement's three regions (each shown alone in the statement, so
   each is its own literal), the statement's own robot walks, and
@@ -166,15 +163,15 @@ binary is the real-input path.
   detour, the digit order, the robotless region, and the broadcast's
   own semantics (lockstep, waiting, the lone robot, the empty
   expanse). The part-2 region laws live with the run by design (see
-  the LAWS header): one completion profile costs the normalizer
-  about a second per cell, and a region search minutes.
+  the LAWS header): a region search walks thousands of states and the
+  normalizer pays every reduction.
 - `sample.txt` — the statement's three-region expanse (products
   48384 and 11424)
 
 ## Commands
 
 ```sh
-bend d10/PROOF.bend                      # the day's gate: twenty laws, 25 s
+bend d10/PROOF.bend                      # the day's gate: twenty laws, 11 s
 bend d10/run.bend                        # the sample expanse (48384, 11424)
 ./d10/run d10/input.txt                  # the real input (compiled - part 2's
                                          # searches want the native runtime)

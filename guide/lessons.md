@@ -89,19 +89,26 @@ recursive code.
     are gone, the fact stays.)
 
 13. **A fork reads its shared value twice, so the shared value must be
-    Data.** Two sibling recursive calls in one body — the shape of
-    parallel divide-and-conquer — each take the shared input, and a
-    value read twice needs `+`, which is Data-only (dos and don'ts 23).
-    Arrays and affine lists are Types: they cannot fan out, and
-    `Array.clone`'s (original, copy) pair does not help, since both
-    children still need the value in the one body. The Data side can:
-    thread the document string (`+s`) through the tree and let every
-    branch rebuild its own array — the entry fee is one fill per leaf.
-    Verified with d04's forked twin (`range.tree`): the runtime does
-    run the sibling subtrees concurrently, and the fee is real — deep
-    forks pay their fills visibly while the scan they buy never grows.
-    Forks pay where per-branch work dwarfs the rebuild; measure before
-    forking (d04/README.md has the tables).
+    Data — and a fork is only the parallel call notation.** The shape
+    of parallel divide-and-conquer is calls sharing `+`-bound input,
+    and a value read twice needs `+`, which is Data-only (dos and
+    don'ts 23). Arrays and affine lists are Types: they cannot fan
+    out, and `Array.clone`'s (original, copy) pair does not help,
+    since both children still need the value in the one body. The
+    Data side can: thread the document string (`+s`) through the tree
+    and let every branch rebuild its own array — the entry fee is one
+    fill per leaf. But the sibling calls must be spelled with the
+    parallel call notation (`a b = f(x) g(y)`, guide's Parallelism
+    section): measured on bend 2.0.40 (guide/examples/forks.bend,
+    four 3.5 s spins compiled), the notation runs 3.9x wide while a
+    tuple of the same calls AND sibling calls as joiner arguments
+    (d04's `range.join(range.tree(...), range.tree(...))`) both stay
+    on one core — d04's own compiled numbers agree (98% cpu at fork
+    depth 12; its "~300% cpu" was the interpreted sequential walker,
+    interpreter overhead, not program forks). The fee is real
+    regardless: deep forks pay their fills visibly while the scan
+    they buy never grows. Forks pay where per-branch work dwarfs the
+    rebuild; measure before forking (d04/README.md has the tables).
 
 14. **Every `Array.get`/`Array.set` re-walks the whole tree.**
     `Array.get` sizes the array first, and `Array.size` walks and
