@@ -119,8 +119,8 @@ law an_empty_expanse_answers_one:
 #
 # The statement's own broadcast claims - the three regions' 21, 16 and
 # 34 instructions, and the product 11424 - are deliberately NOT laws
-# here: a region's broadcast search walks thousands of joint states,
-# and the proof normalizer pays every reduction (~30K/s measured) - a
+# here: a region's A* still pops hundreds to thousands of states, and
+# the proof normalizer pays every reduction (~30K/s measured) - a
 # single region law would run the gate minutes. They are checked by
 # the day's own run instead - `bend d10/run.bend` prints part 2:
 # 11424 on the statement's sample (d05 set the pattern: its part-2

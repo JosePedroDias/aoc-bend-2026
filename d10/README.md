@@ -55,15 +55,24 @@ simultaneously, and the regions' answers multiply again.
 **The model.** The joint state is the tuple of the robots' positions
 — one `Char` each, spelled in robot order. Every instruction moves
 it deterministically (the components are sealed, so robots never
-meet), so the answer is the goal state's own breadth-first depth: a
-plain forward walk over the joint states, level by level, until the
-state where every robot sits on its own shelter appears. The first
-draft carried per-position completion profiles (the bitmasks of the
-short suffixes that drive a robot home) and scored every state
-against them — measured in Python, the scored walk visits exactly
-the states the plain walk does, so the profiles were pure overhead
-and the rewrite deleted them (PARALLEL.md's retrospective has the
-numbers).
+meet), so the answer is the goal state's own breadth-first depth.
+Two drafts walked that depth whole — the first scored states against
+per-position completion profiles (deleted: measured, they saved no
+states), the second spelled plain forward BFS with parallel calls
+(built and measured: ~80 minutes compiled, the dominant region
+visits tens of millions of states). The shipped search is A*: each
+robot's own BFS distance to its shelter is precomputed into one
+shared array (a slice per robot — the components are tiny), and a
+state's lower bound is the *farthest* robot's own distance —
+admissible, since one instruction moves each robot at most one step
+of its own distance. A* expands only what the bound leaves within
+the answer, and the bound itself orders the queue: a step raises g by
+one and moves h by at most one, so f never falls and the priority
+queue is a ring of three buckets. Measured in Python on the real
+input, the dominant region collapses from tens of millions of states
+to tens of thousands — same answers region by region — and the
+compiled run answers in seconds (PARALLEL.md has the whole history
+and the numbers).
 
 The statement's own trace is the model's fingerprint: in its
 21-instruction word, a robot leaves its shelter at instruction 16
@@ -104,20 +113,21 @@ gated:
 
 - **The broadcast search** — `step.at` is the broadcast's atom: one
   robot, one letter, walls consulted, waits resolved. The joint-state
-  walk (`bc.*`) is a level-synchronous BFS whose whole structure is
-  shaped by the one fork rule (guide/lessons.md, rule 13: a shared
-  value must be Data, and a fork is only the parallel call notation):
-  the frontier lives as chunk *strings* the dedup's own emission
-  builds (a key's chars and a separator, 1024 keys per chunk), one
-  chunk's four letters expand as a parallel call sharing the chunk
-  string and the walls text (each branch rebuilding its own walls —
-  d04's shared-document pattern), and the dedup forks the same way: the
-  visited set split into four shards by the first position's low
-  bits, each candidate routed to its shard's owner, so the arms never
-  share a Set. The region searches fork too — each region's answer
-  spelled beside the rest as a parallel call. PARALLEL.md documents
-  the design, and guide/examples/forks.bend the measured difference
-  between the spellings.
+  search (`bc.*`) is A* over one ring of three buckets: every robot's
+  own distance to its shelter is precomputed into one shared array
+  (`bc.dist.*`, a breadth-first walk per shelter, a slice per robot
+  at d04's array pattern), every state's bound is the farthest
+  robot's own distance (`bc.hval`), and because a step raises g by
+  one and moves the bound by at most one, f never falls — the
+  successor's bucket is cur, next or next2 (`bc.bucket`), the ring
+  turning when cur empties. The goal is caught at push into the
+  state's `best` field, pushes at or past `best` are suppressed
+  (nothing there can beat it), and an empty ring answers `best`. The
+  whole loop is one recursive def over verdict-carrying leaves — at
+  tens of thousands of states a region needs no cores — with only
+  the region searches still spelled as parallel calls. PARALLEL.md
+  has the search's whole history, and guide/examples/forks.bend the
+  measured fork spellings that drove the second draft.
 
 ## Two bugs the laws were built to catch
 
@@ -141,21 +151,24 @@ is the program alone):
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d10/run.bend` (interpreted, the sample) | 1.5 s | 260 MB |
-| `bend d10/run.bend d10/input.txt` (interpreted) | hours — use the binary | — |
-| `./d10/run d10/input.txt` (compiled) | see below | — |
-| `bend d10/PROOF.bend` (the gate, 20 laws) | 11 s | 350 MB |
+| `bend d10/run.bend` (interpreted, the sample) | 0.4 s | 260 MB |
+| `bend d10/run.bend d10/input.txt` (interpreted) | 30 s | — |
+| `./d10/run d10/input.txt` (compiled) | 2.3 s | 64 MB |
+| `bend d10/PROOF.bend` (the gate, 20 laws) | 10 s | 350 MB |
 
-The part-2 searches are reduction-heavy: the real input's regions
-walk millions of joint states (one region's joint space dwarfs the
-rest), which the interpreter has no appetite for — the compiled
-binary is the real-input path.
+Part 2's A* is what makes the compiled run seconds: it expands only
+what the per-robot distance bound leaves within the answer (the
+forward-BFS drafts walked the joint space whole — ~80 minutes
+compiled; PARALLEL.md has the tables).
 
 ## Files
 
 - `run.bend` — the parse, the region, the walk, `Big`, part 1, and the
-  parallel broadcast search (chunk strings, the letter and dedup
-  forks, the region fork) for part 2
+  A* broadcast search (the per-robot distance array, the three-bucket
+  ring, the region parallel call) for part 2
+- `PARALLEL.md` — the search's design history: the scored draft, the
+  parallel forward BFS (with the fork-spelling lesson), and the A*
+  that superseded both, all measured
 - `LAWS.bend` / `PROOF.bend` — the gate: twenty laws over the
   statement's three regions (each shown alone in the statement, so
   each is its own literal), the statement's own robot walks, and
@@ -171,8 +184,7 @@ binary is the real-input path.
 ## Commands
 
 ```sh
-bend d10/PROOF.bend                      # the day's gate: twenty laws, 11 s
+bend d10/PROOF.bend                      # the day's gate: twenty laws, 10 s
 bend d10/run.bend                        # the sample expanse (48384, 11424)
-./d10/run d10/input.txt                  # the real input (compiled - part 2's
-                                         # searches want the native runtime)
+./d10/run d10/input.txt                  # the real input (compiled): seconds
 ```

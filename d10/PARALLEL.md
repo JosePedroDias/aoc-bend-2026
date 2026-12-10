@@ -1,6 +1,9 @@
 # d10, parallel: a design note
 
-*As built — the shipped `run.bend` part-2 search implements this note.
+*The history of part 2's search, in three designs: the scored draft
+(deleted), the parallel forward BFS (this note's design - built,
+measured, superseded), and the shipped A* (the last section, which
+made the parallelism unnecessary by not visiting the states at all).
 The measured numbers are from the runs noted beside them; anything
 marked ESTIMATE is arithmetic, not measurement.*
 
@@ -44,7 +47,10 @@ from stale ones. (And rebuilding a snapshot per branch per round is
 O(|V|) - a non-starter at 15M keys.) Any design where a branch
 *consults* the global visited set is dead on this rule.
 
-## The design as built: chunk strings, four-way forks at both halves
+## The second design as built: chunk strings, four-way forks at both halves
+
+*(Superseded by the A* in the resolution section below - kept because
+it was built, measured, and the fork spelling it teaches is general.)*
 
 The observation the build rests on: everything a state's expansion
 needs is read-only except the visited set, and the visited set is only
@@ -111,6 +117,38 @@ rebuild are sequential glue.
   no-snapshot correctness without any protocol, because the routing
   is a pure function of the key.
 
+## The resolution: A*, or don't visit the states at all
+
+The parallel forward BFS ran ~80 minutes (measured: ~2.5 cores
+average on the fat levels, one core on the deep tail, 19.8 GB peak)
+before being killed - correct, but the wrong battle: no fork spelling
+changes how many states the walk MUST visit, and level-synchronous
+BFS visits every one of them.
+
+The admissible bound was sitting in the structure all along. Each
+robot is sealed in a tiny component with exactly one shelter; its
+own BFS distance to that shelter (precomputed into one shared array,
+a slice per robot) changes by at most one per broadcast instruction -
+so a joint state's FARTHEST robot's own distance is a lower bound on
+the instructions remaining. A* expands only states with g + h within
+the answer: measured in Python on the real input, the dominant region
+collapses from tens of millions of states to tens of thousands (same
+answers region by region, cross-checked against forward BFS and a
+bidirectional run). The bound also orders the queue for free - a step
+raises g by one and moves h by at most one, so f never falls - which
+turns the priority queue into a ring of THREE buckets (f, f+1, f+2).
+The goal is caught at push time into a `best` field; pushes at or
+past `best` are suppressed, which is both the pruning and the
+termination (the ring empties once f catches up).
+
+The shipped search (`run.bend`, `bc.*`) is that A*, one sequential
+loop over leaves - at tens of thousands of states a region needs no
+cores - with only the region-level parallel call kept. The compiled
+real-input run: 2.3 seconds, 64 MB. The parallel machinery of this
+note remains documented (and the fork-spelling lesson is general:
+guide/examples/forks.bend), but the design it speeds up is gone from
+the day.
+
 ## The retrospective that motivates all of this
 
 The first draft carried the K=3 completion profiles - the "scored"
@@ -134,17 +172,18 @@ a region search's own reductions are more than the normalizer pays.
 
 ## Measurement
 
-The gate cost of the rewrite: twenty laws, `bend d10/PROOF.bend`, ~11 s
-(was ~25 s before it). The real-input run, compiled
-(`./d10/run d10/input.txt`):
+The gate cost of the A* rewrite: twenty laws, `bend d10/PROOF.bend`,
+~10 s (was ~25 s with the scored draft's neighbors). The real-input
+run, compiled (`./d10/run d10/input.txt`):
 
 | variant | wall | peak RSS |
 |---|---|---|
-| first draft (scored, sequential, single-core) | ~20 min projected, killed | 14.2 GB at kill |
-| tuple-of-calls splice (this design, no parallel calls) | killed at 13:20, one core (98% cpu) | 14.4 GB at kill |
-| this build (plain forward, parallel calls at both halves + regions) | see README | see README |
+| scored draft (sequential, single-core) | ~20 min projected, killed | 14.2 GB at kill |
+| forward BFS, tuple-of-calls splice | killed at 13:20, one core | 14.4 GB at kill |
+| forward BFS, parallel calls (this note's design) | killed at ~80 min, ~2.5 cores avg | 19.8 GB peak |
+| **A* (shipped)** | **2.3 s** | **64 MB** |
 
-(The part-2 answers were verified against two independent Python
-ground-truth runs - forward-only BFS and bidirectional - which agree
-with the binary on the product; the product itself goes to the
+(The part-2 answers were verified against three independent Python
+ground-truth runs - forward-only BFS, bidirectional, and A* - which
+agree with the binary on the product; the product itself goes to the
 submission box alone.)

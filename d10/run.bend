@@ -475,24 +475,40 @@ def robot.dist.at(s: String, i: U32) -> U32:
 # The model: the joint state is the tuple of the robots' positions,
 # one Char each, spelled in robot order. Every instruction moves it
 # deterministically (the robots never meet: their components are
-# sealed), so the answer is the goal state's own breadth-first depth -
-# a plain forward walk over the joint states, no scoring, no profiles
-# (the first draft carried completion profiles; measured, they saved no
-# states and cost a normalizer second per cell - see PARALLEL.md's
-# retrospective).
+# sealed), so the answer is the goal state's own breadth-first depth.
+# The first draft carried completion profiles (deleted: they saved no
+# states - PARALLEL.md's retrospective); the second spelled plain
+# forward BFS with parallel calls (it worked, but the dominant region
+# walks tens of millions of states - over an hour compiled).
 #
-# The walk is parallel, the way PARALLEL.md documents: crit-bit Sets
-# are affine and cannot fork, so each level shares only Data. The
-# level's frontier lives as chunk STRINGS - the dedup itself emits the
-# fresh states into them, chars and separators, so nothing converts
-# anything - and one chunk's four letters expand as four sibling calls
-# sharing the chunk string and the walls text (each branch rebuilding
-# its own walls from the text: d04's shared-document pattern). The
-# candidates then dedup as four sibling calls again, the visited set
-# split into four shards by the first position's low bits, each shard
-# owned by one sibling. The regions fork the same way: one region's
-# search is a redex beside the rest, and HVM runs the siblings
-# concurrently.
+# The shipped search is A*. Each robot's own BFS distance to its
+# shelter is precomputed into ONE shared array - robot i's distances
+# at the offset i * cap (its component is a corridor maze, tiny) -
+# and a state's bound is the FARTHEST robot's own distance -
+# admissible, since one instruction moves each robot at most one step
+# of its own distance. A* expands only what the bound leaves within
+# the answer: measured in Python on the real input, the dominant
+# region collapses from tens of millions of states to tens of
+# thousands, the same answers region by region. The bound also orders
+# the queue for free: a step raises g by one and moves h by at most
+# one, so f = g + h never falls - the priority queue is a ring of
+# THREE buckets (f, f+1, f+2) that turns when cur empties.
+#
+type Entry is Data:
+  Ent{key: String, g: U32, h: U32}
+
+# The goal is caught at PUSH time: a successor that IS the goal state
+# records its depth in the state's `best` field and pushes nothing;
+# every other push with f at or past `best` is suppressed (nothing at
+# f >= best can beat it, and the optimal path rides at f = best
+# exactly, pushed before best was set). The ring empties once f
+# catches up with best - the answer is best, an empty ring with no
+# best the dead unreachable case (sealed components always reach their
+# shelters). Visited marks at pop, never at push: a state first pushed
+# along a dearer f may be re-pushed along a cheaper one before it
+# pops. All verdicts ride as arguments (Bool.pick folds them into
+# values), so the loop is one recursive def over leaves - the regions
+# themselves still spell each other as parallel calls.
 
 def step.at.got(p: U32, p2: U32, got: Set() & Bool) -> Set() & U32:
   # the walls' verdict beside the walls themselves: a crystal keeps the
@@ -518,36 +534,6 @@ def step.at(walls: Set(), +w: U32, +p: U32, d: U32) -> Set() & U32:
       step.at.got(p, (p + 1 : U32), Set.has(walls, key.of((p + 1 : U32))))
     case _:
       (walls, p)    # dead: the letters are 0-3
-
-def str.cons(s: String, acc: String) -> String:
-  # the string's chars consed onto the accumulator (the order turns
-  # around; the parse turns it back)
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      str.cons(t, SCon{h, acc})
-
-def walls.text.go(keys: List<&2, String>, acc: String) -> String:
-  # the walls' one-char keys concatenated onto the accumulator (a bag:
-  # the order never matters)
-  match keys:
-    case Nil{}:
-      acc
-    case Con{k, t}:
-      walls.text.go(t, str.cons(k, acc))
-
-def walls.text(walls: Set()) -> String:
-  # the walls as one Data string - the fork's shared document
-  walls.text.go(Set.to_list(walls), SNil{})
-
-def walls.of(text: String, acc: Set()) -> Set():
-  # the walls rebuilt from the text: one char, one key
-  match text:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      walls.of(t, Set.add(acc, SCon{h, SNil{}}))
 
 def bc.key.of(chars: List<&2, Char>, acc: String) -> String:
   # the char bag turned around into the state's key: robot order
@@ -584,182 +570,312 @@ def bc.move(walls: Set(), w: U32, s: String, d: U32) -> Set() & String:
   # walls
   bc.move.key(bc.move.go(s, w, d, (walls, Nil{})))
 
-def bc.letter.moved(bag: List<&2, String>, got: Set() & String) -> Set() & List<&2, String>:
-  # the moved key beside the walls it rode: the candidate consed onto
-  # the bag, the state whole for the walk
+# ---- the bound: each robot's own distance to its shelter -----------------------
+
+def bc.hmax(a: U32, +b: U32, got: Bool) -> U32:
+  # the larger of two, by the verdict
   match got:
-    case (walls2, k2):
-      (walls2, Con{k2, bag})
-
-def bc.letter.go(cstr: String, +w: U32, +d: U32, chars: List<&2, Char>, st: Set() & List<&2, String>) -> Set() & List<&2, String>:
-  # the chunk string walked: chars collected until the separator,
-  # each whole key moved under the letter, the candidate consed onto
-  # the bag
-  match cstr st:
-    case SNil{}, done:
-      done
-    case SCon{Chr{1}, t}, (walls, bag):
-      bc.letter.go(t, w, d, Nil{}, bc.letter.moved(bag, bc.move(walls, w, String.from_list(chars), d)))
-    case SCon{h, t}, (walls, bag):
-      bc.letter.go(t, w, d, Con{h, chars}, (walls, bag))
-
-def bc.letter.bag(got: Set() & List<&2, String>) -> List<&2, String>:
-  # the walked chunk beside the walls it rode: the bag alone
-  match got:
-    case (_, bag):
-      bag
-
-def bc.letter.exp(cstr: String, +text: String, +w: U32, d: U32) -> List<&2, String>:
-  # one letter's branch of the fork: the walls rebuilt from the shared
-  # text, the whole chunk expanded under the letter
-  bc.letter.bag(bc.letter.go(cstr, w, d, Nil{}, (walls.of(text, Set.new()), Nil{})))
-
-def bc.chunk.four(+cstr: String, +text: String, +w: U32) -> List<&2, String> & List<&2, String> & List<&2, String> & List<&2, String>:
-  # one chunk's four letters expanded as a parallel call - the first
-  # fork: the chunk string and the walls text shared as Data, each
-  # branch with its own rebuilt walls. The parallel call notation is
-  # what actually forks (a tuple of calls is form A in
-  # guide/examples/forks.bend: the runtime demands its components one
-  # at a time, one core) - measured there: the notation runs the same
-  # four spins 3.9x wide, the tuple runs them sequentially
-  b0 b1 b2 b3 = bc.letter.exp(cstr, text, w, 0) bc.letter.exp(cstr, text, w, 1) bc.letter.exp(cstr, text, w, 2) bc.letter.exp(cstr, text, w, 3)
-  (b0, (b1, (b2, b3)))
-
-def bc.append(a: List<&2, String>, b: List<&2, String>) -> List<&2, String>:
-  # the first bag's candidates consed onto the second
-  match a:
-    case Nil{}:
+    case True{}:
       b
-    case Con{h, t}:
-      Con{h, bc.append(t, b)}
+    case False{}:
+      a
 
-def bc.first(k: String) -> U32:
-  # the key's first position - the shard the key belongs to
+def bc.cap.one(k: String, +acc: U32) -> U32:
+  # one wall's flat index into the running maximum
   match k:
-    case SCon{Chr{c}, t}:
-      c
+    case SCon{Chr{+c}, r}:
+      bc.hmax(acc, c, U32.is_lt(acc, c))
     case _:
-      0    # dead: the searched keys hold robots
+      acc    # dead: the wall keys are one char
 
-def bc.part.one(k: String, mod: U32, st: List<&2, String> & List<&2, String> & List<&2, String> & List<&2, String>) -> List<&2, String> & List<&2, String> & List<&2, String> & List<&2, String>:
-  # the shard's verdict: the candidate consed onto its sub-bag
-  match mod st:
-    case 0, (b0, (b1, (b2, b3))):
-      (Con{k, b0}, (b1, (b2, b3)))
-    case 1, (b0, (b1, (b2, b3))):
-      (b0, (Con{k, b1}, (b2, b3)))
-    case 2, (b0, (b1, (b2, b3))):
-      (b0, (b1, (Con{k, b2}, b3)))
-    case _, (b0, (b1, (b2, b3))):
-      (b0, (b1, (b2, Con{k, b3})))
+def bc.cap(keys: List<&2, String>, acc: U32) -> U32:
+  # the largest flat index among the walls (the bottom-right border
+  # wall): the distance array's capacity is one past it
+  match keys:
+    case Nil{}:
+      acc
+    case Con{k, t}:
+      bc.cap(t, bc.cap.one(k, acc))
 
-def bc.part(bag: List<&2, String>, st: List<&2, String> & List<&2, String> & List<&2, String> & List<&2, String>) -> List<&2, String> & List<&2, String> & List<&2, String> & List<&2, String>:
-  # the candidates routed to the four shards by the first position's
-  # low bits - the visited set's four parts, each owned by one dedup
-  match bag st:
+def depth.step(+p: Nat, small: Bool, +cap: U32, +max: U32, depth: Nat) -> Nat:
+  # the depth of the power-of-two block that holds max entries whole
+  match p small:
+    case 0n, _:
+      depth
+    case 1n+q, True{}:
+      +c2 : U32 = (cap + cap : U32)
+      depth.step(q, U32.is_lt(c2, max), c2, max, (1n + depth : Nat))
+    case 1n+q, False{}:
+      depth
+
+def array.depth(+max: U32) -> Nat:
+  # the depth of the power-of-two array that holds the region whole
+  # (guide/lessons.md, rule 7. 32 doublings bound every U32 length)
+  depth.step(32n, U32.is_lt(1, max), 1, max, 0n)
+
+def bc.zero(cap: U32) -> Array<U32>:
+  # the fresh zeroed block at the capacity the walls demand
+  depth : Nat = array.depth(cap)
+  [0 : U32^depth]
+
+def bc.count(chars: List<&2, Char>, acc: U32) -> U32:
+  # the bag's length
+  match chars:
+    case Nil{}:
+      acc
+    case Con{h, t}:
+      bc.count(t, (acc + 1 : U32))
+
+def bc.dist.read(walls: Set(), next: List<&2, U32>, +v: U32, +off: U32, +q: U32, got: Array<U32> & U32) -> Set() & Array<U32> & List<&2, U32>:
+  # the array's verdict beside the array it read: a zero cell is
+  # fresh - stored at the robot's offset and consed onto the next
+  # level; anything else was seen at a nearer level
+  match got:
+    case (arr2, 0):
+      (walls, (Array.set(U32, arr2, (off + q : U32), v), Con{q, next}))
+    case (arr2, _):
+      (walls, (arr2, next))
+
+def bc.dist.wall(arr: Array<U32>, next: List<&2, U32>, +v: U32, +off: U32, +q: U32, got: Set() & Bool) -> Set() & Array<U32> & List<&2, U32>:
+  # the walls' verdict beside the walls themselves: a crystal leaves
+  # the neighbor alone; an open cell is read
+  match got:
+    case (walls2, True{}):
+      (walls2, (arr, next))
+    case (walls2, False{}):
+      bc.dist.read(walls2, next, v, off, q, Array.get(U32, arr, (off + q : U32)))
+
+def bc.dist.cell(st: Set() & Array<U32> & List<&2, U32>, +v: U32, +off: U32, +q: U32) -> Set() & Array<U32> & List<&2, U32>:
+  # one neighbor q: a crystal skipped, a seen cell skipped, a fresh
+  # one stored at v and consed onto the next level
+  match st:
+    case (walls, (arr, next)):
+      bc.dist.wall(arr, next, v, off, q, Set.has(walls, key.of(q)))
+
+def bc.dist.n1(+v: U32, +off: U32, +p: U32, st: Set() & Array<U32> & List<&2, U32>) -> Set() & Array<U32> & List<&2, U32>:
+  # the cell's last neighbor: right
+  bc.dist.cell(st, v, off, (p + 1 : U32))
+
+def bc.dist.n2(+v: U32, +off: U32, +p: U32, st: Set() & Array<U32> & List<&2, U32>) -> Set() & Array<U32> & List<&2, U32>:
+  # then left
+  bc.dist.n1(v, off, p, bc.dist.cell(st, v, off, (p - 1 : U32)))
+
+def bc.dist.n3(+w: U32, +v: U32, +off: U32, +p: U32, st: Set() & Array<U32> & List<&2, U32>) -> Set() & Array<U32> & List<&2, U32>:
+  # then down
+  bc.dist.n2(v, off, p, bc.dist.cell(st, v, off, (p + w : U32)))
+
+def bc.dist.n4(+w: U32, +v: U32, +off: U32, +p: U32, st: Set() & Array<U32> & List<&2, U32>) -> Set() & Array<U32> & List<&2, U32>:
+  # one cell's four neighbors, one chained visit each: up first
+  bc.dist.n3(w, v, off, p, bc.dist.cell(st, v, off, (p - w : U32)))
+
+def bc.dist.walk(fuel: Nat, cells: List<&2, U32>, +w: U32, +v: U32, +off: U32, st: Set() & Array<U32> & List<&2, U32>) -> Set() & Array<U32>:
+  # one level of the shelter's component walked, every cell's
+  # neighbors judged; an empty level with an empty next level is the
+  # whole component valued, otherwise the next level walks at v + 1.
+  # The fuel bounds the walk (a component's cells and levels)
+  match fuel cells:
+    case 0n, _:
+      match st:
+        case (walls, (arr, next)):
+          (walls, arr)                  # dead: the fuel bounds the walk
+    case 1n+q, Con{p, t}:
+      bc.dist.walk(q, t, w, v, off, bc.dist.n4(w, v, off, p, st))
+    case 1n+q, Nil{}:
+      match st:
+        case (walls, (arr, next)):
+          match next:
+            case Nil{}:
+              (walls, arr)              # done: the component valued
+            case Con{x, t2}:
+              bc.dist.walk(q, next, w, (v + 1 : U32), off, (walls, (arr, Nil{})))
+
+def bc.dist.build(walls: Set(), arr: Array<U32>, +w: U32, +shelter: U32, +off: U32) -> Set() & Array<U32>:
+  # one robot's own distances into its slice of the shared array: a
+  # breadth-first walk from its shelter over its sealed component,
+  # every cell stored with its distance + 1 (0 the sentinel for unseen
+  # and unreachable cells), the walls handed back for the next robot
+  bc.dist.walk(65536n, Con{shelter, Nil{}}, w, 2, off, (walls, (Array.set(U32, arr, (off + shelter : U32), 1), Nil{})))
+
+def bc.dists(goals: List<&2, Char>, +w: U32, +cap: U32, +off: U32, got: Set() & Array<U32>) -> Set() & Array<U32>:
+  # every robot's shelter walked, one slice of the shared array per
+  # robot (the bag reversed: the last robot's slice first, the offset
+  # stepping down by the capacity), the built slice riding as the
+  # computed argument
+  match goals got:
     case Nil{}, done:
       done
-    case Con{+k, t}, st2:
-      bc.part(t, bc.part.one(k, U32.mod(bc.first(k), 4), st2))
+    case Con{Chr{s}, t}, (walls, arr):
+      bc.dists(t, w, cap, (off - cap : U32), bc.dist.build(walls, arr, w, s, off))
 
-def bc.one.emit(shard: Set(), found: Bool, chunks: List<&2, String>, cur: String, fuel: Nat, +k: String) -> Set() & (List<&2, String> & String & Nat) & Bool:
-  # the emission: the key's chars and a separator onto the current
-  # chunk string, every 1024th fresh key closing it and starting
-  # another
-  match fuel:
-    case 0n:
-      (shard, ((Con{cur, chunks}, (str.cons(k, SCon{Chr{1}, SNil{}}), 1023n)), found))
-    case 1n+p:
-      (shard, ((chunks, (str.cons(k, SCon{Chr{1}, cur}), p)), found))
-def bc.one.hit(shard: Set(), out: List<&2, String> & String & Nat, found: Bool, +goal: String, +k: String, hit: Bool) -> Set() & (List<&2, String> & String & Nat) & Bool:
-  # a fresh candidate: its goal verdict OR-s into the walk
-  match out:
-    case (chunks, rest):
-      match rest:
-        case (cur, fuel):
-          bc.one.emit(Set.add(shard, k), Bool.or(found, hit), chunks, cur, fuel, k)
+def bc.hval.go(key: String, +cap: U32, +off: U32, +m: U32, got: Array<U32> & U32) -> Array<U32> & U32:
+  # the state's chars against the robots' slices in lockstep, each
+  # read riding as the computed argument: the maximum of the robots'
+  # own distances (stored +1), the array handed back
+  match key got:
+    case SNil{}, (arr, +v):
+      (arr, bc.hmax(m, v, U32.is_lt(m, v)))
+    case SCon{Chr{c}, t}, (arr, +v):
+      bc.hval.go(t, cap, (off + cap : U32), bc.hmax(m, v, U32.is_lt(m, v)), Array.get(U32, arr, (off + c : U32)))
 
-def bc.one.seen(shard: Set(), out: List<&2, String> & String & Nat, found: Bool, +goal: String, +k: String, got: Set() & Bool) -> Set() & (List<&2, String> & String & Nat) & Bool:
-  # the shard's verdict beside the shard itself: a seen candidate
-  # changes nothing, a fresh one is emitted and goal-checked
+def bc.hval(key: String, arr: Array<U32>, +cap: U32) -> Array<U32> & U32:
+  # the state's lower bound: the farthest robot's own distance
+  bc.hval.go(key, cap, 0, 0, (arr, 0))
+
+# ---- the ring: three buckets, f, f+1 and f+2 ------------------------------------
+
+def bc.bucket(delta: U32, +key2: String, +g2: U32, +h2: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, best: U32, visited: Set(), arr: Array<U32>, walls: Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # the successor's bucket by its offset from the current f: cur, next
+  # or next2. A step raises g by one and moves the bound by at most
+  # one, so the offset is 0, 1 or 2 - a bigger one is the dead
+  # impossible case
+  match delta:
+    case 0:
+      (Con{Ent{key2, g2, h2}, cur}, (nxt, (nxt2, (best, (visited, (arr, walls))))))
+    case 1:
+      (cur, (Con{Ent{key2, g2, h2}, nxt}, (nxt2, (best, (visited, (arr, walls))))))
+    case 2:
+      (cur, (nxt, (Con{Ent{key2, g2, h2}, nxt2}, (best, (visited, (arr, walls))))))
+    case _:
+      (cur, (nxt, (nxt2, (best, (visited, (arr, walls))))))    # dead: unreachable
+
+def bc.letter.push(+key2: String, +g: U32, +h: U32, +h2: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, visited: Set(), arr: Array<U32>, walls: Set(), hit: Bool, allow: Bool) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # the push verdicts: the goal's own successor records its depth in
+  # best (the smaller of the two; 0 means none yet) and pushes
+  # nothing; a suppressed successor - its f at or past best - pushes
+  # nothing; otherwise it conses onto its bucket by its offset
+  match hit allow:
+    case True{}, _:
+      ((cur, (nxt, (nxt2, (Bool.pick(U32, U32.is_eq(best, 0), (g + 1 : U32), Bool.pick(U32, U32.is_lt((g + 1 : U32), best), (g + 1 : U32), best)), (visited, (arr, walls)))))))
+    case False{}, True{}:
+      bc.bucket(((h2 + 1 : U32) - h : U32), key2, (g + 1 : U32), h2, cur, nxt, nxt2, best, visited, arr, walls)
+    case False{}, False{}:
+      ((cur, (nxt, (nxt2, (best, (visited, (arr, walls)))))))
+
+def bc.letter.valued(+goal: String, +cap: U32, +g: U32, +h: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, visited: Set(), walls: Set(), +key2: String, got: Array<U32> & U32) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # the successor's bound beside the array it read: the goal and
+  # suppression verdicts computed, the push decided by a leaf
   match got:
-    case (shard2, True{}):
-      (shard2, (out, found))
-    case (shard2, False{}):
-      bc.one.hit(shard2, out, found, goal, k, String.eq(k, goal))
+    case (arr2, +h2):
+      bc.letter.push(key2, g, h, h2, cur, nxt, nxt2, best, visited, arr2, walls, String.eq(key2, goal), Bool.or(U32.is_eq(best, 0), U32.is_lt(((g + 1 : U32) + h2 : U32), best)))
 
-def bc.one(+shard: Set(), out: List<&2, String> & String & Nat, found: Bool, +goal: String, +k: String) -> Set() & (List<&2, String> & String & Nat) & Bool:
-  # one candidate: seen - nothing; fresh - emitted, goal-checked
-  bc.one.seen(shard, out, found, goal, k, Set.has(shard, k))
-
-def bc.dedup(bag: List<&2, String>, +goal: String, st: Set() & (List<&2, String> & String & Nat) & Bool) -> Set() & (List<&2, String> & String & Nat) & Bool:
-  # the shard's candidates folded, one candidate per step
-  match bag st:
-    case Nil{}, done:
-      done
-    case Con{k, t}, (shard, (out, found)):
-      bc.dedup(t, goal, bc.one(shard, out, found, goal, k))
-
-def bc.chunk.join(got: (Set() & (List<&2, String> & String & Nat) & Bool) & (Set() & (List<&2, String> & String & Nat) & Bool) & (Set() & (List<&2, String> & String & Nat) & Bool) & (Set() & (List<&2, String> & String & Nat) & Bool), found: Bool) -> (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool):
-  # the four dedups' answers beside the accumulated verdict: the
-  # shards, out streams and founds reassembled (the founds OR-folded)
+def bc.letter.moved(+goal: String, +cap: U32, +g: U32, +h: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, +best: U32, visited: Set(), arr: Array<U32>, got: Set() & String) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # the moved successor beside the walls it rode: valued next
   match got:
-    case ((v0, (o0, f0)), ((v1, (o1, f1)), ((v2, (o2, f2)), (v3, (o3, f3))))):
-      ((v0, (v1, (v2, v3))), ((o0, (o1, (o2, o3))), Bool.or(Bool.or(Bool.or(f0, f1), Bool.or(f2, f3)), found)))
+    case (walls2, +key2):
+      bc.letter.valued(goal, cap, g, h, cur, nxt, nxt2, best, visited, walls2, key2, bc.hval(key2, arr, cap))
 
-def bc.chunk.part(got: List<&2, String> & List<&2, String> & List<&2, String> & List<&2, String>, +goal: String, st: (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool)) -> (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool):
-  # the four sub-bags beside the round state: the dedups forked
-  match got st:
-    case (s0, (s1, (s2, s3))), ((v0, (v1, (v2, v3))), (outs, found)):
-      match outs:
-        case (o0, (o1, (o2, o3))):
-          d0 d1 d2 d3 = bc.dedup(s0, goal, (v0, (o0, False{}))) bc.dedup(s1, goal, (v1, (o1, False{}))) bc.dedup(s2, goal, (v2, (o2, False{}))) bc.dedup(s3, goal, (v3, (o3, False{})))
-          bc.chunk.join((d0, (d1, (d2, d3))), found)
+def bc.letter.one(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, d: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # one successor: the state moved under the letter, valued, pushed to
+  # its bucket
+  match st:
+    case (cur, (nxt, (nxt2, (best, (visited, (arr, walls)))))):
+      bc.letter.moved(goal, cap, g, h, cur, nxt, nxt2, best, visited, arr, bc.move(walls, w, key, d))
 
-def bc.chunk.bags(got: List<&2, String> & List<&2, String> & List<&2, String> & List<&2, String>, +goal: String, st: (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool)) -> (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool):
-  # the four letter bags beside each other: appended, then routed
+def bc.letters.one(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # the second successor (letter 1) pushed, then the last
+  bc.letter.one(w, goal, cap, key, g, h, 0, bc.letter.one(w, goal, cap, key, g, h, 1, st))
+
+def bc.letters.two(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # the third successor (letter 2) pushed, then the remaining two
+  bc.letters.one(w, goal, cap, key, g, h, bc.letter.one(w, goal, cap, key, g, h, 2, st))
+
+def bc.letters.three(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # the fourth successor (letter 3) pushed, then the remaining three
+  bc.letters.two(w, goal, cap, key, g, h, bc.letter.one(w, goal, cap, key, g, h, 3, st))
+
+def bc.letters(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # a fresh state: its four successors moved, valued and pushed
+  bc.letters.three(w, goal, cap, key, g, h, st)
+
+def bc.turn.visited(+w: U32, +goal: String, +cap: U32, +key: String, +g: U32, +h: U32, cur: List<&2, Entry>, nxt: List<&2, Entry>, nxt2: List<&2, Entry>, best: U32, arr: Array<U32>, walls: Set(), got: Set() & Bool) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # the visited set's verdict beside the set itself: seen - skipped;
+  # fresh - joins the set and expands
   match got:
-    case (b0, (b1, (b2, b3))):
-      bc.chunk.part(bc.part(bc.append(b0, bc.append(b1, bc.append(b2, b3))), (Nil{}, (Nil{}, (Nil{}, Nil{})))), goal, st)
+    case (visited2, True{}):
+      ((cur, (nxt, (nxt2, (best, (visited2, (arr, walls)))))))
+    case (visited2, False{}):
+      bc.letters(w, goal, cap, key, g, h, (cur, (nxt, (nxt2, (best, (Set.add(visited2, key), (arr, walls)))))))
 
-def bc.chunk(cstr: String, +text: String, +w: U32, +goal: String, st: (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool)) -> (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool):
-  # one chunk: its four letters expanded as four sibling calls, the
-  # bags appended and routed to the shards, the four dedups run as
-  # four sibling calls in their turn
-  bc.chunk.bags(bc.chunk.four(cstr, text, w), goal, st)
+def bc.turn.entry(+w: U32, +goal: String, +cap: U32, e: Entry, cur: List<&2, Entry>, rest: List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # the popped entry beside the ring's tail: its key consulted against
+  # the visited set
+  match e rest:
+    case Ent{+key, g, +h}, (nxt, (nxt2, (best, (visited, (arr, walls))))):
+      bc.turn.visited(w, goal, cap, key, g, h, cur, nxt, nxt2, best, arr, walls, Set.has(visited, key))
 
-def bc.fuse(cstrs: List<&2, String>, +text: String, +w: U32, +goal: String, st: (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool)) -> (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool):
-  # the level's chunk strings walked, one chunk's two forks per step
-  match cstrs st:
-    case Nil{}, done:
-      done
-    case Con{c, t}, st2:
-      bc.fuse(t, text, w, goal, bc.chunk(c, text, w, goal, st2))
+def bc.process(+w: U32, +goal: String, +cap: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set():
+  # one turn of the ring: the head entry judged and expanded, or the
+  # ring turned (next becomes cur, next2 becomes next)
+  match st:
+    case (Con{e, t}, rest):
+      bc.turn.entry(w, goal, cap, e, t, rest)
+    case (Nil{}, (nxt, (nxt2, (best, (visited, (arr, walls)))))):
+      (nxt, (nxt2, (Nil{}, (best, (visited, (arr, walls))))))
 
-def bc.round(fuel: Nat, +w: U32, +depth: U32, +goal: String, +text: String, st: (Set() & Set() & Set() & Set()) & (((List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat) & (List<&2, String> & String & Nat)) & Bool)) -> U32:
-  # the search's closure, one level per fuel: the previous level's
-  # out streams open (each partial chunk string closed), the found
-  # verdict taken - the goal was produced at this level's depth -
-  # then the level fuses, the forks inside. An empty frontier with no
-  # verdict is the dead unreachable case (sealed components always
-  # reach their shelters)
+def bc.astar(fuel: Nat, +w: U32, +goal: String, +cap: U32, st: List<&2, Entry> & List<&2, Entry> & List<&2, Entry> & U32 & Set() & Array<U32> & Set()) -> U32:
+  # the search's closure, one turn of the ring per fuel. An empty ring
+  # answers with the best goal push - 0, the dead unreachable case
+  # (sealed components always reach their shelters)
   match fuel st:
     case 0n, _:
-      0                                # dead: the fuel always outlasts the search
-    case 1n+p, (shards, (outs, found)):
-      match outs:
-        case ((Nil{}, (SNil{}, _)), ((Nil{}, (SNil{}, _)), ((Nil{}, (SNil{}, _)), (Nil{}, (SNil{}, _))))):
-          match found:
-            case True{}:
-              depth                    # the frontier is empty, but the goal was found
-            case False{}:
-              0                         # dead: the frontier empty, the goal unreachable
-        case ((c0, (cur0, f0)), ((c1, (cur1, f1)), ((c2, (cur2, f2)), (c3, (cur3, f3))))):
-          match found:
-            case True{}:
-              depth                     # the goal was produced one level down
-            case False{}:
-              bc.round(p, w, (depth + 1 : U32), goal, text, bc.fuse(bc.append(Con{cur0, c0}, bc.append(Con{cur1, c1}, bc.append(Con{cur2, c2}, Con{cur3, c3}))), text, w, goal, (shards, (((Nil{}, (SNil{}, 1024n)), ((Nil{}, (SNil{}, 1024n)), ((Nil{}, (SNil{}, 1024n)), (Nil{}, (SNil{}, 1024n))))), False{}))))
+      0                                # dead: the fuel outlasts any search
+    case 1n+p, st2:
+      match st2:
+        case (Nil{}, (Nil{}, (Nil{}, (best, _)))):
+          best                         # the ring is empty: the answer
+        case _:
+          bc.astar(p, w, goal, cap, bc.process(w, goal, cap, st2))
+
+# ---- the launch -------------------------------------------------------------------
+
+def bc.launch.h0(walls: Set(), +w: U32, +goal: String, +cap: U32, +start: String, got: Array<U32> & U32) -> U32:
+  # the start's bound beside the array it read: the search begins,
+  # the start the one entry of the first bucket, best empty
+  match got:
+    case (arr, h0):
+      bc.astar(4194304n, w, goal, cap, ((Con{Ent{start, 0, h0}, Nil{}}, (Nil{}, (Nil{}, (0, (Set.new(), (arr, walls))))))))
+
+def bc.launch.arrays(walls: Set(), +w: U32, +goal: String, +cap: U32, +start: String, +count: U32, got: Set() & Array<U32>) -> U32:
+  # the region's distance array beside the walls it rode: the start
+  # valued
+  match got:
+    case (walls2, arr):
+      bc.launch.h0(walls2, w, goal, cap, start, bc.hval(start, arr, cap))
+
+def bc.launch.seated(+walls: Set(), +w: U32, +goal: String, +goals: List<&2, Char>, +cap: U32, +count: U32, +start: String, seated: Bool) -> U32:
+  # an already-seated region answers zero (it holds no robot at all);
+  # otherwise the distances are built - the last robot's slice first,
+  # the offset counting down by the capacity
+  match seated:
+    case True{}:
+      0
+    case False{}:
+      bc.launch.arrays(walls, w, goal, cap, start, count, bc.dists(goals, w, cap, ((count - 1 : U32) * cap : U32), (walls, bc.zero(((count * cap : U32) + cap : U32)))))
+
+def bc.launch.keys(walls: Set(), +w: U32, +goals: List<&2, Char>, cap: U32, +start: String, +goal: String) -> U32:
+  # the start and goal keys beside the walls: the seating checked
+  bc.launch.seated(walls, w, goal, goals, cap, bc.count(goals, 0), start, String.eq(start, goal))
+
+def bc.launch.spelled(+walls: Set(), +w: U32, cap: U32, rest2: List<&2, Char> & List<&2, Char>) -> U32:
+  # the start and goal keys spelled (the bags turn around): the
+  # seating checked, the search launched
+  match rest2:
+    case (+chars, +goals):
+      bc.launch.keys(walls, w, goals, cap, bc.key.of(chars, SNil{}), bc.key.of(goals, SNil{}))
+
+def bc.launch.cap(+walls: Set(), +w: U32, rest: Set() & List<&2, Char> & List<&2, Char>) -> U32:
+  # the shelters beside the walked bags: the walls' largest index the
+  # capacity
+  match rest:
+    case (shelters, rest2):
+      bc.launch.spelled(walls, w, (bc.cap(Set.to_list(walls), 0) + 1 : U32), rest2)
+
+def bc.launched(got: Set() & Set() & List<&2, Char> & List<&2, Char>, +w: U32) -> U32:
+  # the walked region: the launch staged, one plain pair per def
+  # (guide/dos_and_donts.md, rule 19)
+  match got:
+    case (walls, rest):
+      bc.launch.cap(walls, w, rest)
 
 def bc.one.robot(walls: Set(), shelters: Set(), chars: List<&2, Char>, goals: List<&2, Char>, r: U32, got: Set() & Set() & Set() & U32 & U32) -> Set() & Set() & List<&2, Char> & List<&2, Char>:
   # one robot's walk answer: the robot's position joins the start
@@ -776,28 +892,6 @@ def bc.setup(robots: List<&2, U32>, +w: U32, st: Set() & Set() & List<&2, Char> 
       done
     case Con{+r, t}, (+walls, (+shelters, (chars, goals))):
       bc.setup(t, w, bc.one.robot(walls, shelters, chars, goals, r, robot.dist(walls, shelters, w, r)))
-
-def bc.keyed.seated(walls: Set(), +w: U32, +start: String, +goal: String, seated: Bool) -> U32:
-  # an already-seated region answers zero (it holds no robot at all);
-  # otherwise the walls become the one shared text and the search
-  # begins at depth zero, the start the first frontier
-  match seated:
-    case True{}:
-      0
-    case False{}:
-      bc.round(8192n, w, 0, goal, walls.text(walls), ((Set.new(), (Set.new(), (Set.new(), Set.new()))), (((Con{str.cons(start, SCon{Chr{1}, SNil{}}), Nil{}}, (SNil{}, 1024n)), ((Nil{}, (SNil{}, 1024n)), ((Nil{}, (SNil{}, 1024n)), (Nil{}, (SNil{}, 1024n))))), False{})))
-def bc.keyed(walls: Set(), +w: U32, +start: String, +goal: String) -> U32:
-  # the start beside the goal: the seating checked, then the launch
-  bc.keyed.seated(walls, w, start, goal, String.eq(start, goal))
-
-
-def bc.launched(got: Set() & Set() & List<&2, Char> & List<&2, Char>, +w: U32) -> U32:
-  # the walked region: the start and goal keys spelled from the char
-  # bags (each turned around), the seating checked
-  match got:
-    case (walls, (shelters, (chars, goals))):
-      bc.keyed(walls, w, bc.key.of(chars, SNil{}), bc.key.of(goals, SNil{}))
-
 
 def bc.built(got: Set() & Set() & List<&2, U32> & U32) -> U32:
   # the built region: its robots' shelters walked, the search launched
