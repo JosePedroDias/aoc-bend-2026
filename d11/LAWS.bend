@@ -114,3 +114,47 @@ law a_plain_add_parses:
 
 law a_gated_subtract_parses:
   {D.ins.of("acc = 2109 - acc if acc > 1055") == D.Ins{True{}, D.Big{0, 2109}, Some{D.Cond{False{}, D.Big{0, 1055}}}} : D.Ins}
+
+# --- the statement's second half: the location IDs --------------------------------
+#
+# "there are exactly 40 location IDs which produce item number 2026:
+# 412, 415, 416, 421, 422, 423, 424, 429, ..." - the sample's whole
+# preimage counted, and its edges pinned: the first ID 412 and the last
+# 507 locate pi, an isolated one 415 too, while 411 and 508 - one step
+# outside the list on either side - locate 2027. Beyond the statement,
+# the walk's own branches: both branches of a gate holding at once, one
+# branch alone, an unreachable target holding none, and a dense run of
+# two consecutive IDs - the seam the two branches hand each other.
+
+law the_sample_holds_40_location_ids:
+  {D.part2(sample.program()) == D.Big{0, 40} : D.Big}
+
+law the_samples_first_location_is_412:
+  {D.locate(sample.program(), D.Big{0, 412}) == D.Big{0, 2026} : D.Big}
+
+law the_samples_last_location_is_507:
+  {D.locate(sample.program(), D.Big{0, 507}) == D.Big{0, 2026} : D.Big}
+
+law an_isolated_location_of_the_list:
+  {D.locate(sample.program(), D.Big{0, 415}) == D.Big{0, 2026} : D.Big}
+
+law the_id_below_the_list_locates_2027:
+  {D.locate(sample.program(), D.Big{0, 411}) == D.Big{0, 2027} : D.Big}
+
+law the_id_above_the_list_locates_2027:
+  {D.locate(sample.program(), D.Big{0, 508}) == D.Big{0, 2027} : D.Big}
+
+law a_reflecting_software_holds_one_location:
+  {D.part2("acc = 10 - acc") == D.Big{0, 1} : D.Big}
+
+law both_branches_of_a_gate_hold_their_own:
+  {D.locate2("acc = acc + 100 if acc < 50", D.Big{0, 51}) == D.Big{0, 2} : D.Big}
+
+law the_low_side_alone_holds_one:
+  {D.locate2("acc = acc + 100 if acc < 50", D.Big{0, 49}) == D.Big{0, 1} : D.Big}
+
+law an_unreachable_target_holds_none:
+  {D.locate2("acc = 100 - acc if acc > 50", D.Big{0, 2026}) == D.Big{0, 0} : D.Big}
+
+law a_dense_run_of_two:
+  {D.locate2("acc = acc + -1 if acc > 49", D.Big{0, 49}) == D.Big{0, 2} : D.Big}

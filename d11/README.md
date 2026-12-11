@@ -5,7 +5,8 @@ as published. The statement's 12-instruction logistics software is stored
 verbatim beside this file (`sample.txt`), and every claim it makes is
 pinned as a law in `LAWS.bend`, checked by this folder's gate
 (`bend d11/PROOF.bend`), beside synthetic probes beyond the statement:
-the count's own arithmetic and the parse's own shapes.
+the count's own arithmetic, the parse's own shapes, and the preimage
+walk's own branches.
 
 ## The machine
 
@@ -50,9 +51,60 @@ carried by hand, each arithmetic step under 2^32:
 The wrap is exactly mod 2^64, and a program like this one keeps its
 values far from the seam — but the design wraps correctly anyway.
 
+## Part 2: every location, backward over runs
+
+The manual's revelation: the software takes a LOCATION and answers the
+ITEM stored there — so part 2 asks for the software's whole preimage
+of item `2026`, every location ID whose run lands on `2026`, counted.
+Location IDs are unconstrained integers.
+
+- **The naive walks explode.** Walked backward as a candidate SET, the
+  candidates double at most reflection gates — billions of candidates
+  within a real software's own last hundred instructions, unenumerable.
+  Walked forward as the composed software's affine PIECES, the piece
+  list multiplies the same way. (A forward prototype confirmed it:
+  millions of pieces with a hundred instructions still to walk.)
+- **But the preimage set is dense.** Each instruction maps the
+  candidate set as one or two INTERVALS, so the whole backward walk
+  runs over runs of consecutive IDs (`Seg`), one or two runs per run
+  per instruction — a handful of runs standing for trillions of IDs.
+  The answer, a count past U32's reach, rides in `Big` too.
+- **The shape of one backward step.** A run's preimage under an
+  instruction is the affine pullback clamped to the gate's own side
+  (the IDs whose step fires) beside the run itself clamped to the
+  other side (the IDs whose step sleeps) — and the gate's boundary
+  keeps the two sides apart: for `if acc < Y` every gated-side piece
+  sits below every identity piece, for `if acc > Y` above them, so the
+  two emissions simply join in domain order. An ungated instruction is
+  a gate that always fires — the same walk over a sentinel bound of
+  2^62, one no accumulator ever reaches, its identity side always
+  empty. Preimages of disjoint sets are disjoint, so nothing is ever
+  deduped — only coalesced.
+- **The coalesce is the whole game.** Adjacent runs (the seam the two
+  branches hand each other) merge into one; the piece count stays at
+  the number of gaps plus one. Without it the count doubles per gated
+  instruction — exponential — while every *answer* stays correct.
+
+**The wall — a bug the answers cannot catch.** The first port shipped
+the coalesce as dead code: `segs.step.fin` answered the runs joined but
+never coalesced them. Every check still passed — the sample's 40, the
+statement's own examples, every truncation of the real software
+computed against a Python oracle — because a missed merge preserves
+each piece's integers and the answer only sums widths. The only
+symptom was speed: the piece count doubled per gate, so the run went
+from milliseconds to never. The bisect that found it: truncated
+slices of the real input (the growth lives in a bounded region of the
+program), each slice's per-step *segment trace* spelled live by a
+scratch harness and diffed against the oracle's — the first step where
+two adjacent pieces survived as two pinned the dead call. The fix is
+one line: `segs.step.fin` answers `segs.coa.go` of the join. The
+lesson, now this folder's: **an answer-summing test cannot see a
+missing merge — validate the walk's own trajectory, per step, against
+an oracle.**
+
 ## The build
 
-`run.bend` holds the count, the instruction, the parse, and the run:
+`run.bend` holds the count, the instruction, the parse, and both parts:
 
 - **The parse** — the text is walked char by char into lines (the
   tail-recursive shape, one char per step — the text is far deeper
@@ -60,47 +112,59 @@ values far from the seam — but the design wraps correctly anyway.
   only, for the same reason), word 2 picking the shape (`acc` an add,
   a number the subtract), word 4 the add's operand, words 7 and 8 the
   gate.
-- **The run** — one fold over the instructions, the accumulator a
-  plain parameter. The chain is strict — each instruction reads what
-  the one before it left — so the fold is sequential by nature, and
-  the work is far too small to pay a fork's fills.
+- **Part 1** — one fold over the instructions, the accumulator a plain
+  parameter. The chain is strict — each instruction reads what the one
+  before it left — so the fold is sequential by nature.
+- **Part 2** — one fold over the reversed instructions, the segment
+  list a plain parameter: emit both sides of every run, order the two
+  runs (a reflection's cons-walk already ascends), join in domain
+  order, coalesce. Each pass is linear in the runs it walks; the whole
+  walk is linear in the real software's own size — measured, the
+  compiled binary answers both parts in tens of milliseconds, and the
+  sequential shape is so far from needing cores that forking it would
+  only pay fill costs (guide/lessons.md, rule 13).
 
 ## The gate
 
-Nineteen laws: the statement's walkthrough over the whole sample, its
-add and subtract pair (the second pinning the program's order), its
-gated add taken and skipped at the boundary, the strictness of both
-comparisons, the count's carry, wrap, negation and signed compare, the
-spellings of a negative and a zero, the digit fold across 2^32 and
-past U32, and one line of each shape parsed into its instruction, gate
-and all.
+Thirty-one laws. Part 1's: the statement's walkthrough over the whole
+sample, its add and subtract pair (the second pinning the program's
+order), its gated add taken and skipped at the boundary, the
+strictness of both comparisons, the count's carry, wrap, negation and
+signed compare, the spellings of a negative and a zero, the digit
+fold across 2^32 and past U32, and one line of each shape parsed
+into its instruction, gate and all. Part 2's: the statement's own
+forty location IDs counted, the list's edges pinned (the first ID and
+the last locate pi; one step outside on either side locates 2027), a
+reflection's single location, both branches of a gate holding at
+once, one branch alone, an unreachable target holding none, and a
+dense run of two — the seam the two branches hand each other.
 
 ## Time and memory, measured
 
-The day as shipped (part 1; part 2 lands with the statement's second
-half), peak resident set size in brackets — the interpreted runs carry
-the JS lane's own runtime, the compiled binary is the program alone:
+The day as shipped (both parts), peak resident set size in brackets —
+the interpreted runs carry the JS lane's own runtime, the compiled
+binary is the program alone:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d11/run.bend` (interpreted, the sample) | 0.1 s | ~175 MB |
-| `bend d11/run.bend d11/input.txt` (interpreted) | 0.2 s | ~175 MB |
-| `./d11/run d11/input.txt` (compiled) | 0.4 s | ~2 MB |
-| `bend d11/PROOF.bend` (the gate, 19 laws) | 0.9 s | ~250 MB |
+| `bend d11/run.bend` (interpreted, the sample) | 0.2 s | ~175 MB |
+| `bend d11/run.bend d11/input.txt` (interpreted) | 0.4 s | ~180 MB |
+| `./d11/run d11/input.txt` (compiled) | 0.07 s | ~8 MB |
+| `bend d11/PROOF.bend` (the gate, 31 laws) | 2.3 s | ~300 MB |
 
 ## Files
 
-- `run.bend` — the count, the instruction, the parse, and part 1
-- `LAWS.bend` / `PROOF.bend` — the gate: nineteen laws over the
-  statement's sample and examples, the count's own arithmetic, and
-  the parse's own shapes
+- `run.bend` — the count, the instruction, the parse, and both parts
+- `LAWS.bend` / `PROOF.bend` — the gate: thirty-one laws over the
+  statement's sample and examples, the count's own arithmetic, the
+  parse's own shapes, and the preimage walk's own branches
 - `sample.txt` — the statement's logistics software, verbatim
 
 ## Commands
 
 ```sh
-bend d11/PROOF.bend                      # the day's gate: nineteen laws
-bend d11/run.bend                        # the statement's sample (3545)
+bend d11/PROOF.bend                      # the day's gate: thirty-one laws
+bend d11/run.bend                        # the statement's sample (3545, 40)
 bend d11/run.bend d11/input.txt          # the real software
 bend d11/run.bend -o d11/run             # the compiled binary
 ```

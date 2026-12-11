@@ -79,3 +79,38 @@ def L.a_plain_add_parses():
 
 def L.a_gated_subtract_parses():
   {==}
+
+# --- the statement's second half: the location IDs ---
+
+def L.the_sample_holds_40_location_ids():
+  {==}
+
+def L.the_samples_first_location_is_412():
+  {==}
+
+def L.the_samples_last_location_is_507():
+  {==}
+
+def L.an_isolated_location_of_the_list():
+  {==}
+
+def L.the_id_below_the_list_locates_2027():
+  {==}
+
+def L.the_id_above_the_list_locates_2027():
+  {==}
+
+def L.a_reflecting_software_holds_one_location():
+  {==}
+
+def L.both_branches_of_a_gate_hold_their_own():
+  {==}
+
+def L.the_low_side_alone_holds_one():
+  {==}
+
+def L.an_unreachable_target_holds_none():
+  {==}
+
+def L.a_dense_run_of_two():
+  {==}
