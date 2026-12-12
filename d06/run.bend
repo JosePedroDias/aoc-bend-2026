@@ -2,6 +2,7 @@ import Base
 
 import ../helpers.bend as H
 import ../lib/text.bend as lines
+import ../lib/bfs.bend as search
 
 # https://adventofcode.com/2026/day/6
 #
@@ -330,31 +331,54 @@ def bfs.walk(front: List<&2, U32>, +depth: U32, st: Map<&2, List<&2, U32>> & Set
     case Con{u, t}:
       bfs.walk(t, depth, bfs.node(st, u, depth))
 
-def bfs.round(fuel: Nat, +depth: U32, st: Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>) -> Map<&2, U32>:
-  # the closure, one level per fuel: each level expands its frontier,
-  # the fresh neighbors kept one deeper; an empty frontier is the
-  # fixpoint, its dists the answer, and the fuel need only outlast
-  # the levels that admit - every level keeps at least one light, so
-  # the fuel bounds the lights themselves. The state comes apart in
-  # stages only to look at the frontier, then goes back together
-  # piece by piece - one affine move per piece, no copy anywhere.
-  match fuel st:
-    case 0n, (_, (_, (dists, _))):
-      dists            # dead: the fuel always outlasts the walk
-    case 1n+p, (adj, rest):
-      match rest:
-        case (visited, rest2):
-          match rest2:
-            case (dists, front):
-              match front:
-                case Nil{}:
-                  dists  # the level before admitted nothing: the fixpoint
-                case Con{h, t}:
-                  bfs.round(p, (depth + 1 : U32),
-                    bfs.walk(Con{h, t}, (depth + 1 : U32), (adj, (visited, (dists, Nil{})))))def dists.walk(adj: Map<&2, List<&2, U32>>, cs: List<&2, U32>) -> Map<&2, U32>:
+def bfs.walk.end(st: Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>) -> Bool & (Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>):
+  # the walk's end: the walked state beside its own frontier's verdict,
+  # the verdict IS the pattern - each piece spent once
+  match st:
+    case (adj, (visited, (dists, next))):
+      match next:
+        case Nil{}:
+          (True{}, (adj, (visited, (dists, Nil{}))))
+        case Con{h, t}:
+          (False{}, (adj, (visited, (dists, Con{h, t}))))
+
+def bfs.state.dists(st: Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>) -> Map<&2, U32>:
+  # the closure's answer: the dists
+  match st:
+    case (_, (_, (dists, _))):
+      dists
+
+def bfs.level(depth: U32, st: Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>) -> Bool & (Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>):
+  # one level: the state's frontier cleared, then walked at the depth
+  # fresh lights land; the next state beside its own verdict
+  match st:
+    case (adj, (visited, (dists, front))):
+      bfs.walk.end(bfs.walk(front, depth, (adj, (visited, (dists, Nil{})))))
+
+def bfs.seed(st: Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>) -> Bool & (Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>):
+  # the seed state beside its own frontier's verdict
+  match st:
+    case (adj, (visited, (dists, front))):
+      match front:
+        case Nil{}:
+          (True{}, (adj, (visited, (dists, Nil{}))))
+        case Con{h, t}:
+          (False{}, (adj, (visited, (dists, Con{h, t}))))
+
+def bfs.round(fuel: Nat, st: Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>) -> Map<&2, U32>:
+  # the closure, one level per fuel - lib/bfs.bend's own skeleton: each
+  # level expands its frontier through bfs.level, the fresh neighbors
+  # kept one deeper (the seeds answer 0, so the levels start at 1); an
+  # empty frontier is the fixpoint, bfs.state.dists its answer, and
+  # the fuel need only outlast the levels that admit - every level
+  # keeps at least one light, so the fuel bounds the lights themselves
+  search.round(~(Map<&2, List<&2, U32>> & Set() & Map<&2, U32> & List<&2, U32>), ~Map<&2, U32>,
+    ~bfs.level, ~bfs.state.dists, fuel, 1, bfs.seed(st))
+
+def dists.walk(adj: Map<&2, List<&2, U32>>, cs: List<&2, U32>) -> Map<&2, U32>:
   # the multi-source walk out of a seed list, the adjacency riding
   # inside the state
-  bfs.round(4096n, 0, seeds.of(cs, (adj, (Set.new(), (Map.new(&2, U32), Nil{})))))
+  bfs.round(4096n, seeds.of(cs, (adj, (Set.new(), (Map.new(&2, U32), Nil{})))))
 
 def dists.of(+s: String) -> Map<&2, U32>:
   # the multi-source walk out of the corners: every light's distance
@@ -362,7 +386,7 @@ def dists.of(+s: String) -> Map<&2, U32>:
   # corner walk, so +
   adj : Map<&2, List<&2, U32>> = adj.of(s)
   corners : List<&2, U32> = corners.of(s)
-  bfs.round(4096n, 0, seeds.of(corners, (adj, (Set.new(), (Map.new(&2, U32), Nil{})))))
+  bfs.round(4096n, seeds.of(corners, (adj, (Set.new(), (Map.new(&2, U32), Nil{})))))
 
 def dist.got(got: Map<&2, U32> & U32) -> U32:
   # Map.get's answer: the distance beside the map it came from

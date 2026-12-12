@@ -2,6 +2,7 @@ import Base
 import ./big.bend as big
 import ./text.bend as lines
 import ./grid.bend as grid
+import ./bfs.bend as search
 
 # ===================================================================
 # The laws of Big: the falsifiable claims its arithmetic must
@@ -227,3 +228,152 @@ law depth_is_lg_of_the_next_power_of_two:
 
 law thirty_two_doublings_bound_every_u32:
   {grid.depth(4294967295) == 32n : Nat}
+
+# ===================================================================
+# BFS: the closure skeleton, proven on a toy chain. The state is the
+# toy's own (seen, (dists, frontier)); the payload is a dummy U32 the
+# toy ignores (d10's is its region width, d05's its button list);
+# the levels start one deeper than the seeds' own zero.
+
+def toy.adj(u: U32) -> List<&2, U32>:
+  # the chain 0 -> 1 -> 2: each light's neighbors
+  match u:
+    case 0:
+      [1]
+    case 1:
+      [2]
+    case _:
+      Nil{}
+
+def toy.state.dists(st: Set() & Map<&2, U32> & List<&2, U32>) -> Map<&2, U32>:
+  match st:
+    case (_, (dists, _)):
+      dists
+
+def toy.read.got(got: Map<&2, U32> & U32) -> U32:
+  # the map's answer: the value alone
+  match got:
+    case (_, v):
+      v
+
+def toy.read(m: Map<&2, U32>, key: String) -> U32:
+  # one distance read: the map hands itself back beside the value
+  toy.read.got(Map.get(U32, 999, m, key))
+
+def toy.offer.added(seen: Set(), +v: U32, +depth: U32, rest: Map<&2, U32> & List<&2, U32>) -> Set() & Map<&2, U32> & List<&2, U32>:
+  # the fresh light: kept at its depth, on the next frontier
+  match rest:
+    case (dists, front):
+      (Set.add(seen, U32.show(v)), (Map.set(&2, U32, dists, U32.show(v), depth), Con{v, front}))
+
+def toy.offer.verdict(seen: Set(), fresh: Bool, +v: U32, +depth: U32, rest: Map<&2, U32> & List<&2, U32>) -> Set() & Map<&2, U32> & List<&2, U32>:
+  # a fresh light joins; a seen one changes nothing
+  match fresh:
+    case True{}:
+      toy.offer.added(seen, v, depth, rest)
+    case False{}:
+      (seen, rest)
+
+def toy.offer.st(rest: Map<&2, U32> & List<&2, U32>, +v: U32, +depth: U32, got: Set() & Bool) -> Set() & Map<&2, U32> & List<&2, U32>:
+  # the seen set beside its verdict - the offer wants fresh
+  match got:
+    case (seen, present):
+      toy.offer.verdict(seen, Bool.not(present), v, depth, rest)
+
+def toy.offer(st: Set() & Map<&2, U32> & List<&2, U32>, +v: U32, +depth: U32) -> Set() & Map<&2, U32> & List<&2, U32>:
+  # one neighbor offered
+  match st:
+    case (seen, rest):
+      toy.offer.st(rest, v, depth, Set.has(seen, U32.show(v)))
+
+def toy.nbrs(ns: List<&2, U32>, +depth: U32, st: Set() & Map<&2, U32> & List<&2, U32>) -> Set() & Map<&2, U32> & List<&2, U32>:
+  # one frontier light's neighbors, each offered at the depth
+  match ns:
+    case Nil{}:
+      st
+    case Con{+v, t}:
+      toy.nbrs(t, depth, toy.offer(st, v, depth))
+
+def toy.level.walk.end(seen: Set(), dists: Map<&2, U32>, next: List<&2, U32>) -> Bool & (Set() & Map<&2, U32> & List<&2, U32>):
+  # the walk's end: the accumulator beside its own emptiness verdict -
+  # the verdict IS the pattern, so each piece is spent once
+  match next:
+    case Nil{}:
+      (True{}, (seen, (dists, Nil{})))
+    case Con{h, t}:
+      (False{}, (seen, (dists, Con{h, t})))
+
+def toy.level.walk(front: List<&2, U32>, +depth: U32, st: Set() & Map<&2, U32> & List<&2, U32>) -> Bool & (Set() & Map<&2, U32> & List<&2, U32>):
+  # the frontier walked, one light's neighbors offered per step; the
+  # walk's end answers the next state beside its own verdict
+  match front st:
+    case Nil{}, (seen, (dists, next)):
+      toy.level.walk.end(seen, dists, next)
+    case Con{+u, t}, _:
+      toy.level.walk(t, depth, toy.nbrs(toy.adj(u), depth, st))
+
+def toy.level(depth: U32, st: Set() & Map<&2, U32> & List<&2, U32>) -> Bool & (Set() & Map<&2, U32> & List<&2, U32>):
+  # one level: the state's frontier cleared, then walked at the depth
+  match st:
+    case (seen, (dists, front)):
+      toy.level.walk(front, depth, (seen, (dists, Nil{})))
+
+def toy.seeds(cs: List<&2, U32>, st: Set() & Map<&2, U32> & List<&2, U32>) -> Set() & Map<&2, U32> & List<&2, U32>:
+  # the seed lights: each seen, kept at zero, on the frontier
+  match cs:
+    case Nil{}:
+      st
+    case Con{+c, t}:
+      toy.seeds(t, toy.offer(st, c, 0))
+
+def toy.seed(st: Set() & Map<&2, U32> & List<&2, U32>) -> Bool & (Set() & Map<&2, U32> & List<&2, U32>):
+  # the seed state beside its own frontier's verdict
+  match st:
+    case (seen, (dists, front)):
+      match front:
+        case Nil{}:
+          (True{}, (seen, (dists, Nil{})))
+        case Con{h, t}:
+          (False{}, (seen, (dists, Con{h, t})))
+
+def toy.chain() -> Map<&2, U32>:
+  # the chain walked from its head: 0 at zero, 1 one deeper, 2 deeper
+  search.round(~(Set() & Map<&2, U32> & List<&2, U32>), ~Map<&2, U32>,
+    ~toy.level, ~toy.state.dists, 8n, 1,
+    toy.seed(toy.seeds([0], (Set.new(), (Map.new(&2, U32), Nil{})))))
+
+law the_seed_answers_zero:
+  {toy.read(toy.chain(), "0") == 0 : U32}
+
+law the_first_step_answers_one_deeper:
+  {toy.read(toy.chain(), "1") == 1 : U32}
+
+law the_second_answers_two_deeper:
+  {toy.read(toy.chain(), "2") == 2 : U32}
+
+# The chain's end admits nothing: the light one past it stays unseen,
+# the sentinel 999 the read answers instead.
+law the_unwalked_answers_the_sentinel:
+  {toy.read(toy.chain(), "3") == 999 : U32}
+
+# Two seeds: the nearer one wins - the chain's head answers zero, the
+# middle light one deeper from either side.
+def toy.seeded.both() -> Map<&2, U32>:
+  # both ends seeded: the chain walked from two heads
+  search.round(~(Set() & Map<&2, U32> & List<&2, U32>), ~Map<&2, U32>,
+    ~toy.level, ~toy.state.dists, 8n, 1,
+    toy.seed(toy.seeds([0, 2], (Set.new(), (Map.new(&2, U32), Nil{})))))
+
+law two_seeds_the_head_answers_zero:
+  {toy.read(toy.seeded.both(), "0") == 0 : U32}
+
+law two_seeds_the_tail_answers_zero:
+  {toy.read(toy.seeded.both(), "2") == 0 : U32}
+
+# An empty frontier is the fixpoint: the seedless state answers its own
+# empty dists, at no depth at all.
+law the_empty_frontier_is_the_fixpoint:
+  {search.round(~(Set() & Map<&2, U32> & List<&2, U32>), ~Map<&2, U32>,
+     ~toy.level, ~toy.state.dists,
+     4n, 1, (True{}, (Set.new(), (Map.new(&2, U32), Nil{}))))
+    == Map.new(&2, U32) : Map<&2, U32>}

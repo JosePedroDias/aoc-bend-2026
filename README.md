@@ -43,7 +43,11 @@ Everything was developed and checked with **bend 2.0.40**.
   and d12. `grid.bend` is a text grid's width and cell count, and the
   depth of the power-of-two Array that holds it whole - distilled from
   d03, d04, d09 and d10 (d04's own comment already called its copy
-  "d03's").
+  "d03's"). `bfs.bend` is the breadth-first closure as one skeleton -
+  the frontier expanded one level a step, the fresh finds kept one
+  deeper, an empty frontier the fixpoint - with the state, the ladder
+  and the answer read travelling as ~ templates; d06's bfs.round runs
+  on it, seven laws pin a toy multi-source chain.
 
 
 ## Commands

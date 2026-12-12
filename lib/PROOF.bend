@@ -3,6 +3,7 @@ import ./LAWS.bend as L
 import ./big.bend as big
 import ./text.bend as lines
 import ./grid.bend as grid
+import ./bfs.bend as search
 
 # ===================================================================
 # The proofs of the laws in LAWS.bend, and this folder's own gate.
@@ -175,4 +176,25 @@ def L.depth_is_lg_of_the_next_power_of_two():
   {==}
 
 def L.thirty_two_doublings_bound_every_u32():
+  {==}
+
+def L.the_seed_answers_zero():
+  {==}
+
+def L.the_first_step_answers_one_deeper():
+  {==}
+
+def L.the_second_answers_two_deeper():
+  {==}
+
+def L.the_unwalked_answers_the_sentinel():
+  {==}
+
+def L.two_seeds_the_head_answers_zero():
+  {==}
+
+def L.two_seeds_the_tail_answers_zero():
+  {==}
+
+def L.the_empty_frontier_is_the_fixpoint():
   {==}
