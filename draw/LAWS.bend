@@ -8,7 +8,7 @@ import ./draw.bend as D
 # `bend draw/PROOF.bend` is this folder's gate: it checks these claims
 # beside the defs that prove them, one def of the same name per law.
 # The prose rules that cannot be checked - pick strictness per lane,
-# `+` reuse, scrutinee order - live in guide/lessons.md; this file
+# `+` reuse, scrutinee order - live in the bend repo's pitfalls note (`bend guide pitfalls`); this file
 # holds only what a proof can decide.
 #
 # A 256x256 screen is depth 8, mid 128, area 65536. White and black
@@ -23,7 +23,7 @@ def black() -> U32:
 # Draw.pixel paints exactly the pixel it is asked for, and Draw.get
 # reads it back: (20, 21) answers white. The mirror bug this law pins
 # once painted 234 for 20 - a pick with its branches listed in the
-# wrong order (lessons.md 8).
+# wrong order (bend guide pitfalls, runtime rule 1).
 law pixel_lands_where_asked:
   {D.Draw.get(8n, 128,
      D.Draw.pixel(8n, 128, Pix{black()}, 20, 21, white()),

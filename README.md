@@ -25,11 +25,12 @@ Everything was developed and checked with **bend 2.0.40**.
 - `draw/` - the drawing library and its exercisers. `draw/draw.bend` is
   a pure 2D library over Base's `Image` quadtree: every primitive is an
   `Image -> Image` function, no effects. May present on a window and/or save to PPM file. Super crude, without antialiasing. In OSX, bundled `sips` utility can convert PPMs to PNGs: `sips -s format png input.ppm --out output.png`
-- `guide/` - content to help me study bend in practice - the language
-  itself, not the puzzles; nothing in it is AoC-specific. The IO
-  cheatsheet, dos and don'ts with the checker's real error messages,
-  runtime lessons, and runnable examples in `guide/examples/`, each
-  executed or typechecked with the installed bend.
+- The language reference lives in the bend repo's guides now: `bend guide`
+  for the tour, `bend guide io` and `bend guide pitfalls` for the two notes
+  this project contributed upstream
+  ([bendlang/bend#2400](https://github.com/bendlang/bend/pull/2400)) — the
+  IO surface's shapes and the checker's refusals with its real messages.
+  What stays local is `guide/zed_highlight.md` (Zed editor setup).
 - `helpers.bend` - common functions I'll use on multiple days.
 
 

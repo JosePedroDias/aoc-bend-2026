@@ -164,7 +164,7 @@ def degs.of(s: String) -> Map<&2, U32>:
 #
 # The walk needs each light's neighbor list: a Map keyed by the
 # light's decimal spelling (a crit-bit tree, one path per look -
-# guide/lessons.md, rule 14), one wire pushing its second end onto
+# bend guide pitfalls, runtime rule 4), one wire pushing its second end onto
 # its first end's list and back.
 
 def adj.push(got: Map<&2, List<&2, U32>> & List<&2, U32>, a: U32, b: U32) -> Map<&2, List<&2, U32>>:
@@ -180,7 +180,7 @@ def adj.add(adj: Map<&2, List<&2, U32>>, +a: U32, b: U32) -> Map<&2, List<&2, U3
 def adj.edge(adj: Map<&2, List<&2, U32>>, e: +Sigma<U32, _ => U32>) -> Map<&2, List<&2, U32>>:
   # one wire joins both of its ends' lists - connections are not
   # directional; each end is a key and a value, so the second end is
-  # read twice (guide/lessons.md, rule 10's + let)
+  # read twice (a `+` let)
   match e:
     case (+a, +b):
       adj.add(adj.add(adj, b, a), a, b)

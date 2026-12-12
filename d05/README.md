@@ -99,8 +99,8 @@ all gated:
 - **The six presses** — `digit.press`, `mul.press`, `div.press`,
   `swap.walk`, `oct.press` (a Nat-fueled digit walk — no `U32`
   shrinks before the termination checker's eyes), `bksp.press` (two
-  reversals; the `+` scrutinee of `bksp.fin` is lessons.md rule 2's
-  witness). `press.step` dispatches one button, `press.all` folds a
+  reversals; the `+` scrutinee of `bksp.fin` is `bend guide pitfalls`
+  runtime rule 2's witness). `press.step` dispatches one button, `press.all` folds a
   row — the statement's `[9][oct][bksp]` spellings.
 - **Part 1's walk** — three rounds of press-everything-so-far
   (`reach.rounds`), then a bag that admits a value only when absent

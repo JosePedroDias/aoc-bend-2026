@@ -87,7 +87,7 @@ The real input's cost is the same command's second line.
 ranges (`range.tree`): two sibling subtrees per step, which the runtime
 may run at once, each leaf filling its own copy of the barcode — an
 affine array cannot branch, but the document string can
-(guide/lessons.md, rule 13). `d04/bench.bend` races the walkers and
+(bend guide pitfalls, runtime rule 5). `d04/bench.bend` races the walkers and
 turns the depth knob: `2^depth` windows, one barcode fill per window.
 
 Every row of the table below answers the same question — part 2's

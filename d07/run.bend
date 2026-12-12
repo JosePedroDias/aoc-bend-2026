@@ -102,7 +102,7 @@ def pt.mid.eq(pz: Pt, pa: Pt, pb: Pt) -> Bool:
 # String.split recurses once per character of its text, and a real
 # hat-document is deeper than the machine stack allows, so the lines
 # come out of a tail-recursive char walk instead (d06's lines.of,
-# guide/lessons.md rule 16).
+# bend guide pitfalls, runtime rule 6).
 
 def num.got(got: Maybe<&2, U32>) -> U32:
   # U32.read's answer unwrapped (dos 2; d05's value.got)
@@ -231,7 +231,7 @@ def cons.of(s: String) -> List<&2, Con>:
 # sweep pinned fresh, None once a sweep pins nothing - the d06 frontier
 # shape, for a match can scrutinize only a parameter or a field, never
 # a computed value), the points themselves (a crit-bit Map, one path
-# per look - guide/lessons.md rule 14), the refused midpoints (a Set: a
+# per look - bend guide pitfalls, runtime rule 4), the refused midpoints (a Set: a
 # refused midpoint's operands are fixed forever, so it is counted once,
 # not once per sweep), and the three counters.
 
@@ -805,7 +805,7 @@ type Row is Data:
 # place the wrap needs help is a right shift - U32.div floors
 # unsigned, so shifting a high-bit value would drop the weight the
 # wrap carries - and there the shift restores it by hand: the
-# arithmetic shift, spelled out (guide/lessons.md).
+# arithmetic shift, spelled out (bend guide pitfalls, runtime rule 8).
 
 def p2.neg(v: U32) -> U32:
   # the value's negative: the wrap is the sign
@@ -922,7 +922,7 @@ def p2.signed(v: U32, neg: Bool) -> U32:
 
 def ents.ins(fuel: Nat, mode: U32, acc: List<&2, Ent>, +ec: U32, +ev: U32, hc: U32, hv: U32, t: List<&2, Ent>, before: Bool) -> List<&2, Ent>:
   # one entry inserted in column order - one def, for the walk and its
-  # verdict are a cycle (guide/dos_and_donts): mode 0 walks the list,
+  # verdict are a cycle (bend guide pitfalls, refusal 4): mode 0 walks the list,
   # mode 1 judges the challenger against the head it found
   match fuel mode:
     case 0n, _:

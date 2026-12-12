@@ -102,7 +102,7 @@ law a_wall_detour_doubles_the_manhattan_distance:
 # A two-instruction region times a five-instruction region spells 10
 # - both digits and their order count. The statement's own sample
 # product, 48384, is a palindrome: it would hide a reversed-digits
-# bug from every other law here (guide/lessons.md, rule 19's spirit).
+# bug from every other law here (bend guide pitfalls, runtime rule 9's spirit).
 law two_regions_spell_ten:
   {D.part1("#####\n#@.S#\n#####\n\n########\n#@....S#\n########") == "10" : String}
 

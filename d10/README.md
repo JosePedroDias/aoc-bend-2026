@@ -88,7 +88,7 @@ gated:
 - **The parse** — `regions.go` walks the text char by char,
   tail-recursively (Base's `String.split` recurses once per char, and
   a real expanse's text is deeper than the machine stack allows —
-  guide/lessons.md, rule 16). A newline ends the line, an empty one
+  bend guide pitfalls, runtime rule 6). A newline ends the line, an empty one
   ends the region; the regions come out as a bag, for the product
   never cares for the order.
 - **The region** — each row's cells join crit-bit sets keyed by the
@@ -126,8 +126,8 @@ gated:
   whole loop is one recursive def over verdict-carrying leaves — at
   tens of thousands of states a region needs no cores — with only
   the region searches still spelled as parallel calls. PARALLEL.md
-  has the search's whole history, and guide/examples/forks.bend the
-  measured fork spellings that drove the second draft.
+  has the search's whole history, and `bend guide pitfalls` (runtime
+  rule 5) the measured fork spellings that drove the second draft.
 
 ## Two bugs the laws were built to catch
 
@@ -136,7 +136,7 @@ gated:
   is a palindrome, so every law passed while the real input printed
   its digits backwards. The fix came with `two_regions_spell_ten`: a
   synthetic expanse answering `10`, which neither a reversed nor a
-  zero-padded spelling can pass (guide/lessons.md, rule 19's spirit —
+  zero-padded spelling can pass (bend guide pitfalls, runtime rule 9's spirit —
   prefer a law the bug cannot pass).
 - **The expensive key.** The first draft keyed the sets by decimal
   spellings; the gate ran a minute and the profile blamed `U32.show`

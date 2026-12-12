@@ -92,7 +92,7 @@ def depth.step(p: Nat, small: Bool, +cap: U32, +max: U32, +depth: Nat) -> Nat:
   # doubling cap until it holds the barcode, counting the doublings as
   # the array's depth; the Bool is a scrutinee parameter so the branch
   # is a match, never a pick around the recursive call
-  # (guide/lessons.md, rule 7). 32 doublings bound every U32 length
+  # (bend guide pitfalls, runtime rule 1). 32 doublings bound every U32 length
   match p small:
     case 0n, _:
       depth
@@ -129,8 +129,8 @@ def line.fill(s: String, a: Array<U32>, +i: U32) -> Array<U32>:
 
 def pass.second(av: Array<U32> & U32, +ci: U32, +k: U32, +i: U32, ok: Bool) -> Array<U32> & Bool:
   # the predecessor k back beside the current cell: picks and Base
-  # bools only, never a call inside a pick branch (guide/lessons.md,
-  # rule 7)
+  # bools only, never a call inside a pick branch (bend guide pitfalls,
+  # runtime rule 1)
   match av:
     case (a, +cp):
       # a wildcard current is unconstrained and inherits; a known
@@ -255,7 +255,7 @@ def class.step(av: Array<U32> & U32, st: Bool & U32) -> Array<U32> & Bool & U32:
   # the fetched cell beside the class's state (verdict, settled color):
   # a wildcard constrains nothing, a known color settles the class or
   # must repeat the settled one - picks and Base bools only, never a
-  # call inside a pick branch (guide/lessons.md, rule 7)
+  # call inside a pick branch (bend guide pitfalls, runtime rule 1)
   match av st:
     case (a, +ci), (ok, +last):
       +wci : Bool = U32.is_eq(ci, 0)
@@ -327,7 +327,7 @@ def part2(+s: String) -> U32:
 
 def max.step(mx: U32, h: String) -> U32:
   # the foldl step: one line's cost against the max so far - plain
-  # arguments only, a ~f callback cannot carry + (guide/dos_and_donts.md, 22)
+  # arguments only, a ~f callback cannot carry + (bend guide pitfalls, refusal 15)
   U32.max(mx, line.cost(h))
 
 def lines.max(s: String) -> U32:

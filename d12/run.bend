@@ -211,7 +211,7 @@ def lines.push(chars: List<&2, Char>, lines: List<&2, String>) -> List<&2, Strin
 def lines.go(s: String, chars: List<&2, Char>, lines: List<&2, String>) -> List<&2, String>:
   # the text walked char by char, a newline ending each line (d11's
   # parse walk - the text is far deeper than a line, so the walk is
-  # the tail-recursive one; guide/lessons.md, rule 16)
+  # the tail-recursive one; bend guide pitfalls, runtime rule 6)
   match s:
     case SNil{}:
       lines.push(chars, lines)

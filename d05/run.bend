@@ -265,7 +265,7 @@ def oct.press(s: String) -> String:
 def bksp.fin(+t: String) -> String:
   # the kept digits, still reversed: none at all - a lone digit's
   # remainder - shows 0. The + lets one read test t's shape and a
-  # second turn it back around (guide/lessons.md, rule 2)
+  # second turn it back around (bend guide pitfalls, runtime rule 2)
   match t:
     case SNil{}:
       "0"
@@ -402,8 +402,8 @@ def part1(s: String) -> U32:
 # Base's Sets, a round that admits nothing the end the fuel outruns
 # for free (an empty frontier walks to itself). A Set is a Map over
 # String keys - a crit-bit tree, one path per look, where an Array
-# would re-walk its whole tree on every get (guide/lessons.md, rule
-# 14) - and the keys here are the displays and values themselves:
+# would re-walk its whole tree on every get (bend guide pitfalls, runtime rule
+# 4) - and the keys here are the displays and values themselves:
 # the digit strings (so "0" and "00" fly different flags though
 # both are 0) and each value's decimal spelling. The cap is a length
 # check ahead of everything - and a multiplier past four digits
@@ -514,7 +514,7 @@ def p2.mul.offer(st: Set() & Set() & U32 & List<&2, String>, d: String, a: U32,
 def p2.press.one(st: Set() & Set() & U32 & List<&2, String>, d: String,
   +b: Btn) -> Set() & Set() & U32 & List<&2, String>:
   # one button on the display; the + lets the wildcard case read the
-  # button its match just split (guide/lessons.md, rule 2)
+  # button its match just split (bend guide pitfalls, runtime rule 2)
   match b:
     case Mul{+a}:
       p2.mul.offer(st, d, a, U32.is_le(a, 9999))

@@ -30,7 +30,7 @@ import ../helpers.bend as H
 #
 # The expanse is walked char by char, tail-recursively (Base's own
 # String.split recurses once per char, and a real expanse's text is
-# deeper than the machine stack allows - guide/lessons.md, rule 16).
+# deeper than the machine stack allows - bend guide pitfalls, runtime rule 6).
 # A newline ends the line, an empty one ends the region; the regions
 # come out as a bag, for the product never cares for the order.
 
@@ -102,7 +102,7 @@ def regions.scan(s: String) -> List<&2, List<&2, String>>:
 # A region's rows are walked top to bottom, each row's chars left to
 # right, the cell at (y, x) keyed by the flat index y * width + x.
 # The walls and shelters join crit-bit sets (a keyed set over Data is
-# Base's Set() - one path per look, guide/lessons.md, rule 14), the
+# Base's Set() - one path per look, bend guide pitfalls, runtime rule 4), the
 # robots join a bag that comes out in scan order. Every region is
 # walled to its borders, so a step off the edge of a row lands on a
 # wall cell - the walk below needs no bounds checks.
@@ -215,7 +215,7 @@ def nb.offer(st: Set() & Set() & Set() & List<&2, U32> & U32 & U32, +v: U32, +de
   # visited set, then the shelters, each set travelling inside the
   # verdict its own look answers; the key is spelled inside the case,
   # for it feeds the walls' look, the visited set and the shelters -
-  # read three times (guide/lessons.md, rule 10's + let) - and v rides
+  # read three times (a `+` let) - and v rides
   # the key and the offer, so +
   match st:
     case (walls, rest):
@@ -627,7 +627,7 @@ def depth.step(+p: Nat, small: Bool, +cap: U32, +max: U32, depth: Nat) -> Nat:
 
 def array.depth(+max: U32) -> Nat:
   # the depth of the power-of-two array that holds the region whole
-  # (guide/lessons.md, rule 7. 32 doublings bound every U32 length)
+  # (bend guide pitfalls, runtime rule 1. 32 doublings bound every U32 length)
   depth.step(32n, U32.is_lt(1, max), 1, max, 0n)
 
 def bc.zero(cap: U32) -> Array<U32>:
@@ -914,7 +914,7 @@ def bc.launch.cap(+walls: Set(), +w: U32, rest: Set() & List<&2, Char> & List<&2
 
 def bc.launched(got: Set() & Set() & List<&2, Char> & List<&2, Char>, +w: U32) -> U32 & String:
   # the walked region: the launch staged, one plain pair per def
-  # (guide/dos_and_donts.md, rule 19)
+  # (bend guide pitfalls, refusal 13)
   match got:
     case (walls, rest):
       bc.launch.cap(walls, w, rest)
@@ -998,7 +998,7 @@ def region.word.at(s: String, i: U32) -> String:
 def words.go(fuel: Nat, +s: String, +i: U32, more: Bool) -> IO(Unit):
   # the regions' words, the fuel bounding the lines (an IO loop's
   # termination needs a shrinking argument, read left to right until
-  # it shrinks - guide/examples/files.bend, count_lines): the True
+  # it shrinks - bend guide pitfalls, refusal 5): the True
   # verdict prints a line and walks on
   match fuel more:
     case 0n, _:

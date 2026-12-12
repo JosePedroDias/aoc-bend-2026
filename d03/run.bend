@@ -60,8 +60,8 @@ def cells.of(s: String, acc: U32) -> U32:
 def depth.step(p: Nat, small: Bool, +cap: U32, +cells: U32, +depth: Nat) -> Nat:
   # doubling cap until it holds every cell, counting the doublings as the
   # array's depth; the Bool is a scrutinee parameter so the branch is a
-  # match, never a pick around the recursive call (guide/lessons.md,
-  # rule 7)
+  # match, never a pick around the recursive call (bend guide pitfalls,
+  # runtime rule 1)
   match p small:
     case 0n, _:
       depth

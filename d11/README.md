@@ -122,7 +122,7 @@ an oracle.**
   walk is linear in the real software's own size — measured, the
   compiled binary answers both parts in tens of milliseconds, and the
   sequential shape is so far from needing cores that forking it would
-  only pay fill costs (guide/lessons.md, rule 13).
+  only pay fill costs (bend guide pitfalls, runtime rule 5).
 
 ## The gate
 

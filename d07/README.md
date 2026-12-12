@@ -142,7 +142,7 @@ disappear into exact zero-tests and shifts.
   absolute instruction, five a relative one, six a midpoint one.
 - **The state** — `(progress, (points, (refused, (resolved,
   (conflicts, deep)))))`: the sweep's marker, the points (a crit-bit
-  `Map` keyed by name, one path per look — guide/lessons.md rule 14),
+  `Map` keyed by name, one path per look — bend guide pitfalls, runtime rule 4),
   the refused midpoints (a `Set`), and three counters.
 - **The sweeps** — `round` walks the instruction list once, firing
   each instruction and rebuilding the list in its own order (a plain

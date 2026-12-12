@@ -100,7 +100,7 @@ d07 fixed-point spirit one width up:
 - **The parse** — the lines come out of the tail-recursive char walk
   (d06's `lines.of`; Base's `String.split` recurses once per
   character, and the parse ceiling is the text's length —
-  guide/lessons.md rule 16), then each line is split on its spaces
+  bend guide pitfalls, runtime rule 6), then each line is split on its spaces
   and read by its shape: two words a seed line, three a parameter
   line, the label's second word telling which parameter the value
   is. The lines are a bag — the parse reads labels, not positions,

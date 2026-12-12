@@ -297,7 +297,7 @@ def ins.apply(i: Ins, +acc: Big) -> Big:
 # The line format is rigid and space-tokenized - word 2 is `acc` for an
 # add (its operand at word 4) or the operand itself for a subtract;
 # words 7 and 8 hold the gate. A line is short, so String.split on one
-# line never grows past one line (guide/lessons.md, rule 16); the text's
+# line never grows past one line (bend guide pitfalls, runtime rule 6); the text's
 # own line walk is the tail-recursive char walk (d10's regions.go
 # shape), for the text is far deeper than one line.
 
@@ -356,7 +356,7 @@ def ins.of.cond(cond: Maybe<&2, Cond>, w2: String, ws: List<&2, String>) -> Ins:
 def ins.of(line: String) -> Ins:
   # one line folded into one instruction: its words split on spaces -
   # a line is short, so String.split's per-char recursion never grows
-  # past one line (guide/lessons.md, rule 16)
+  # past one line (bend guide pitfalls, runtime rule 6)
   +ws : List<&2, String> = String.split(line, ' ')
   ins.of.cond(cond.of.got(List.get(&2, String, ws, 7n), List.get(&2, String, ws, 8n)),
     ins.word(List.get(&2, String, ws, 2n)), ws)

@@ -44,7 +44,7 @@ type Par is Data:
 # the label's second word telling which parameter. A bag, so the line
 # order never matters. Base's String.split recurses once per character
 # of its text, and a parameter file is three short lines, so the split
-# is safe here (guide/lessons.md rule 16); the lines themselves come
+# is safe here (bend guide pitfalls, runtime rule 6); the lines themselves come
 # out of the tail-recursive char walk anyway - the statement's own
 # shape (d06's lines.of).
 

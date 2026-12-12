@@ -29,7 +29,7 @@ and was deleted before the parallel rewrite.)
 
 ## The one rule that shapes everything
 
-guide/lessons.md, rule 13: a fork reads its shared value twice, so
+bend guide pitfalls, runtime rule 5: a fork reads its shared value twice, so
 the shared value must be Data. Crit-bit Sets and Maps are Type-valued
 and affine - one read each. They cannot fan out across sibling calls.
 The first draft was deliberately free of forks for exactly this
@@ -90,7 +90,7 @@ zero is the same machinery as every level after.
 notation (`a b c d = f(0) f(1) f(2) f(3)`, the guide's Parallelism
 section). The first splice of this design spelled every fork as a
 tuple of calls and measured ONE core end to end - the runtime demands
-a tuple's components one at a time. guide/examples/forks.bend is the
+a tuple's components one at a time. `bend guide pitfalls` (runtime rule 5) records the
 probe that isolated it: on four equal 3.5 s spins, compiled, the
 parallel call notation runs 3.9x wide while the tuple of the same
 calls and sibling calls as joiner arguments both stay on one core
@@ -146,7 +146,7 @@ loop over leaves - at tens of thousands of states a region needs no
 cores - with only the region-level parallel call kept. The compiled
 real-input run: 2.3 seconds, 64 MB. The parallel machinery of this
 note remains documented (and the fork-spelling lesson is general:
-guide/examples/forks.bend), but the design it speeds up is gone from
+`bend guide pitfalls`, runtime rule 5), but the design it speeds up is gone from
 the day.
 
 ## The retrospective that motivates all of this

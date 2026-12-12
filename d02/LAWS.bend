@@ -6,7 +6,7 @@ import ./run.bend as D
 # ===================================================================
 # `bend d02/PROOF.bend` is this folder's gate: it checks these claims
 # beside the defs that prove them, one def of the same name per law.
-# The prose rules live in guide/lessons.md; this file holds only what
+# The prose rules live in the bend repo's pitfalls note (`bend guide pitfalls`); this file holds only what
 # a proof can decide.
 
 # Each new waypoint goes on the front while collecting, and the whole
