@@ -1,5 +1,6 @@
 import Base
 import ./draw.bend as D
+import ./anim.bend as anim
 
 # ===================================================================
 # The laws of the drawing library: the falsifiable claims its
@@ -171,3 +172,34 @@ law pow2_spells_the_screen_convention:
 
 law pow2_squares_by_doubling:
   {(D.Draw.pow2(4n) * D.Draw.pow2(4n) : U32) == D.Draw.pow2(8n) : U32}
+
+# ===================================================================
+# Anim: the P3 frame kit's pure walks - the string ops a frame is
+# built from, and the path walk that names its folder.
+
+# Pre prepends in order: the only string op a frame builder needs.
+law pre_prepends_in_order:
+  {anim.pre("ab", "cd") == "abcd" : String}
+
+# Runs repeats a color once per fuel: two pixels of one color.
+law runs_repeats_the_color:
+  {anim.runs(2n, "1 2 3 ", "") == "1 2 3 1 2 3 " : String}
+
+# Rev turns a string around.
+law rev_turns_the_string_around:
+  {anim.rev("abc") == "cba" : String}
+
+# The frame number spells as exactly four digits.
+law d4_spells_four_digits:
+  {anim.d4(7) == "0007" : String}
+
+# Folder.of answers the input's directory plus its extension-less
+# basename - the frames sit beside their input.
+law folder_of_answers_dir_and_bare_name:
+  {anim.folder.of("/a/b.txt") == "/a/b" : String}
+
+law folder_of_a_relative_path:
+  {anim.folder.of("b.txt") == "b" : String}
+
+law folder_of_a_bare_name_without_extension:
+  {anim.folder.of("/a/b") == "/a/b" : String}

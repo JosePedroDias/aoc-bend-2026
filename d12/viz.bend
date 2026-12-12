@@ -2,6 +2,7 @@ import Base
 
 import ../helpers.bend as H
 import ../lib/big.bend as big
+import ../draw/anim.bend as anim
 import ./run.bend as D
 
 # d12/viz.bend — the workshop, animated.
@@ -60,105 +61,9 @@ import ./run.bend as D
 
 # ---- the small kit -----------------------------------------------------------------
 
-def viz.pre(s: String, acc: String) -> String:
-  # s's chars consed onto acc's front: s prepended, in order (the frame
-  # builder's only string op - linear, no appends)
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      SCon{h, viz.pre(t, acc)}
-
-def viz.runs(fuel: Nat, +color: String, acc: String) -> String:
-  # the color prepended once per pixel of the block's side
-  match fuel:
-    case 0n:
-      acc
-    case 1n+q:
-      viz.runs(q, color, viz.pre(color, acc))
-
-def viz.writen(fuel: Nat, f: File, +line: String) -> IO(File):
-  # the same pixel-row written fuel times, the handle handed back
-  match fuel:
-    case 0n:
-      IO.pure(File, f)
-    case 1n+q:
-      do IO<File>:
-        got : File & Unit <- H.htry(File, Unit, File.write(f, line))
-        viz.writen(q, H.hgive(File, Unit, got), line)
-
-def viz.rev.go(s: String, acc: List<&2, Char>) -> List<&2, Char>:
-  # the string's chars consed onto the bag, reversed
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      viz.rev.go(t, Con{h, acc})
-
-def viz.rev(s: String) -> String:
-  # the string turned around
-  String.from_list(viz.rev.go(s, Nil{}))
-
-def folder.end(name: String, ext: String) -> String:
-  # the walk's verdict: the segment before the last dot when there was
-  # one, the whole segment when there was none (both collected
-  # reversed: they turn around here)
-  match ext:
-    case SNil{}:
-      viz.rev(name)
-    case SCon{c, t}:
-      viz.rev(ext)
-
-def folder.go(p: String, st: String & String) -> String:
-  # the path walked: the chars since the last slash collected, rotated
-  # at each dot - the segment before the last dot is the name
-  match p st:
-    case SNil{}, (name, ext):
-      folder.end(name, ext)
-    case SCon{'/', t}, (name, ext):
-      folder.go(t, (SNil{}, SNil{}))
-    case SCon{'.', t}, (name, ext):
-      folder.go(t, (SNil{}, name))
-    case SCon{h, t}, (name, ext):
-      folder.go(t, (SCon{h, name}, ext))
-
-def folder.dir.go(p: String, seg: String, acc: String) -> String:
-  # the directory prefix accumulated: every finished segment joined
-  # back with its slash (paths are short - the joins are trivial)
-  match p:
-    case SNil{}:
-      acc
-    case SCon{'/', t}:
-      folder.dir.go(t, SNil{}, (acc ++ viz.rev(seg) ++ "/"))
-    case SCon{h, t}:
-      folder.dir.go(t, SCon{h, seg}, acc)
-
-def folder.dir(path: String) -> String:
-  # the input's directory, through the last slash ("" when none)
-  folder.dir.go(path, SNil{}, "")
-
-def folder.of(+path: String) -> String:
-  # the frames' folder: the input's own directory, the basename without
-  # its extension - the frames sit beside their input, inside d12
-  (folder.dir(path) ++ folder.go(path, (SNil{}, SNil{})))
-
-def viz.digit(+k: U32, +pow: U32) -> Char:
-  # one decimal digit of k / pow, as a char
-  Chr{(48 + U32.mod(U32.div(k, pow), 10) : U32)}
-
-def viz.d4(+k: U32) -> String:
-  # the frame number as exactly four digits - ffmpeg's %04d pattern
-  SCon{viz.digit(k, 1000), SCon{viz.digit(k, 100), SCon{viz.digit(k, 10), SCon{viz.digit(k, 1), SNil{}}}}}
-
 def viz.path(+folder: String, +phase: String, +fn: U32) -> String:
   # the frame's file name: folder/phase/DDDD.ppm
-  (folder ++ "/" ++ phase ++ "/" ++ viz.d4(fn) ++ ".ppm")
-
-def viz.mkdir(+dir: String) -> IO(Unit):
-  # the frames' folder created (mkdir -p carries the parent)
-  do IO<Unit>:
-    mk : Result<&1, &1, U32 & String, U32 & (String & String)> <- Process.run("/bin/mkdir", ["-p", dir], "", 4096, 5000)
-    IO.pure(Unit, Unit{})
+  (folder ++ "/" ++ phase ++ "/" ++ anim.d4(fn) ++ ".ppm")
 
 # ---- the map's own name walk ---------------------------------------------------------
 
@@ -270,7 +175,7 @@ def viz.grow.row(fuel: Nat, +rooms: List<&2, D.Room>, +g: U32, +t: U32, +k: Nat,
       acc
     case 1n+q:
       viz.grow.row(q, rooms, g, t, k, n, s, pal, (p - 1 : U32),
-        viz.runs(U32.to_nat(s), viz.pal.at(pal, viz.name.at(k, rooms, g, t, U32.div(p, n), U32.mod(p, n))), acc))
+        anim.runs(U32.to_nat(s), viz.pal.at(pal, viz.name.at(k, rooms, g, t, U32.div(p, n), U32.mod(p, n))), acc))
 
 def viz.grow.rows(fuel: Nat, f: File, +rooms: List<&2, D.Room>, +g: U32, +t: U32, +k: Nat, +n: U32, +s: U32, +pal: Map<&2, String>, +r: U32) -> IO(File):
   # the map's name-rows: row r's pixel-row built and written s times
@@ -280,8 +185,8 @@ def viz.grow.rows(fuel: Nat, f: File, +rooms: List<&2, D.Room>, +g: U32, +t: U32
       IO.pure(File, f)
     case 1n+q:
       do IO<File>:
-        line : String = viz.pre("\n", viz.grow.row(U32.to_nat(n), rooms, g, t, k, n, s, pal, ((r * n : U32) + (n - 1 : U32) : U32), ""))
-        f2 : File <- viz.writen(U32.to_nat(s), f, line)
+        line : String = anim.pre("\n", viz.grow.row(U32.to_nat(n), rooms, g, t, k, n, s, pal, ((r * n : U32) + (n - 1 : U32) : U32), ""))
+        f2 : File <- anim.writen(U32.to_nat(s), f, line)
         viz.grow.rows(q, f2, rooms, g, t, k, n, s, pal, (r + 1 : U32))
 
 def viz.grow.frame(+folder: String, +fn: U32, +rooms: List<&2, D.Room>, +g: U32, +t: U32, +k: Nat, +n: U32, +s: U32, +pal: Map<&2, String>, +canvas: U32) -> IO(Unit):
@@ -496,7 +401,7 @@ def viz.walk.row(fuel: Nat, +opens: Set(), +pathset: Set(), +ew: U32, +ee: U32, 
     case 0n:
       acc
     case 1n+q:
-      viz.walk.row(q, opens, pathset, ew, ee, fs, w, (p - 1 : U32), viz.runs(U32.to_nat(w), viz.walk.cell(opens, pathset, ew, ee, p), acc))
+      viz.walk.row(q, opens, pathset, ew, ee, fs, w, (p - 1 : U32), anim.runs(U32.to_nat(w), viz.walk.cell(opens, pathset, ew, ee, p), acc))
 
 def viz.walk.rows(fuel: Nat, f: File, +opens: Set(), +pathset: Set(), +ew: U32, +ee: U32, +fs: U32, +w: U32, +r: U32) -> IO(File):
   # the floor's cell-rows: row r's pixel-row built and written w times
@@ -505,8 +410,8 @@ def viz.walk.rows(fuel: Nat, f: File, +opens: Set(), +pathset: Set(), +ew: U32, 
       IO.pure(File, f)
     case 1n+q:
       do IO<File>:
-        line : String = viz.pre("\n", viz.walk.row(U32.to_nat(fs), opens, pathset, ew, ee, fs, w, ((r * fs : U32) + (fs - 1 : U32) : U32), ""))
-        f2 : File <- viz.writen(U32.to_nat(w), f, line)
+        line : String = anim.pre("\n", viz.walk.row(U32.to_nat(fs), opens, pathset, ew, ee, fs, w, ((r * fs : U32) + (fs - 1 : U32) : U32), ""))
+        f2 : File <- anim.writen(U32.to_nat(w), f, line)
         viz.walk.rows(q, f2, opens, pathset, ew, ee, fs, w, (r + 1 : U32))
 
 def viz.walk.frame(+folder: String, +phase: String, +fn: U32, +opens: Set(), +pathset: Set(), +ew: U32, +ee: U32, +fs: U32, +w: U32, +canvas: U32) -> IO(Unit):
@@ -581,7 +486,7 @@ def viz.walk.phase(+k: Nat, +rooms: List<&2, D.Room>, +g: U32, +t: U32, +folder:
     +steps : U32 = viz.dist.at(dist, ee)
     path : List<&2, U32> = List.reverse(&2, U32, viz.back.go(U32.to_nat((steps + 2 : U32)), dist, f, ee, steps, Nil{}))
     +stride : U32 = viz.stride.of(steps)
-    viz.mkdir((folder ++ "/" ++ phase))
+    anim.mkdir((folder ++ "/" ++ phase))
     IO.print("  " ++ phase ++ ": " ++ U32.show((steps + 1 : U32)) ++ " cells, " ++ U32.show(steps) ++ " steps")
     fn : U32 <- viz.walk.frames(U32.to_nat((steps + 2 : U32)), folder, phase, opens, ew, ee, f, w, canvas, stride, path, 0, 0, Set.new())
     IO.print(" - " ++ U32.show(fn) ++ " frames, one per " ++ U32.show(stride) ++ " cells\n")
@@ -770,20 +675,20 @@ def viz.tile.cells(fuel: Nat, +t: U32, +thrs: List<&2, big.Big>, +ramp: List<&2,
       acc
     case 1n+q:
       viz.tile.cells(q, (t - 1 : U32), thrs, ramp, table, i, s,
-        viz.runs(20n, viz.slot.color(thrs, ramp, D.D.get(table, D.D.key(i, s, t))), acc))
+        anim.runs(20n, viz.slot.color(thrs, ramp, D.D.get(table, D.D.key(i, s, t))), acc))
 
 def viz.tile.heat(+thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>, +i: U32, +s: U32) -> String:
   # one tile's heat pixel-row: the room's palette color the border, its
   # four slot colors the cells
-  viz.runs(2n, viz.pal.at(pal, i), viz.tile.cells(4n, 3, thrs, ramp, table, i, s, viz.runs(2n, viz.pal.at(pal, i), "")))
+  anim.runs(2n, viz.pal.at(pal, i), viz.tile.cells(4n, 3, thrs, ramp, table, i, s, anim.runs(2n, viz.pal.at(pal, i), "")))
 
 def viz.tiles.border.left(+first: U32, +x: U32, +pal: Map<&2, String>, +acc: String, leftmost: Bool) -> String:
   # the row-position verdict: the leftmost tile carries no gap
   match leftmost:
     case True{}:
-      viz.pre(viz.runs(84n, viz.pal.at(pal, (first + x : U32)), ""), acc)
+      anim.pre(anim.runs(84n, viz.pal.at(pal, (first + x : U32)), ""), acc)
     case False{}:
-      viz.pre(viz.runs(6n, viz.bg(), ""), viz.pre(viz.runs(84n, viz.pal.at(pal, (first + x : U32)), ""), acc))
+      anim.pre(anim.runs(6n, viz.bg(), ""), anim.pre(anim.runs(84n, viz.pal.at(pal, (first + x : U32)), ""), acc))
 
 def viz.tiles.border.seat(+first: U32, +x: U32, +pal: Map<&2, String>, +acc: String, ok: Bool) -> String:
   # the room verdict: the tile's border run and the gap prepended
@@ -797,7 +702,7 @@ def viz.tiles.border.line(fuel: Nat, +n: U32, +first: U32, +x: U32, +pal: Map<&2
   # the tile-row's border pixel-line, the tiles walked right to left
   match fuel:
     case 0n:
-      viz.pre(viz.runs(8n, viz.bg(), ""), acc)
+      anim.pre(anim.runs(8n, viz.bg(), ""), acc)
     case 1n+q:
       viz.tiles.border.line(q, n, first, (x - 1 : U32), pal,
         viz.tiles.border.seat(first, x, pal, acc, U32.is_lt((first + x : U32), n)))
@@ -806,9 +711,9 @@ def viz.tiles.heat.left(+first: U32, +x: U32, +thrs: List<&2, big.Big>, +ramp: L
   # the row-position verdict: the leftmost tile carries no gap
   match leftmost:
     case True{}:
-      viz.pre(viz.tile.heat(thrs, ramp, table, pal, (first + x : U32), s), acc)
+      anim.pre(viz.tile.heat(thrs, ramp, table, pal, (first + x : U32), s), acc)
     case False{}:
-      viz.pre(viz.runs(6n, viz.bg(), ""), viz.pre(viz.tile.heat(thrs, ramp, table, pal, (first + x : U32), s), acc))
+      anim.pre(anim.runs(6n, viz.bg(), ""), anim.pre(viz.tile.heat(thrs, ramp, table, pal, (first + x : U32), s), acc))
 
 def viz.tiles.heat.seat(+first: U32, +x: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>, +s: U32, +acc: String, ok: Bool) -> String:
   # the room verdict: the tile's heat row and the gap prepended
@@ -822,7 +727,7 @@ def viz.tiles.heat.line(fuel: Nat, +n: U32, +first: U32, +x: U32, +thrs: List<&2
   # one source side's pixel-line across the tile-row
   match fuel:
     case 0n:
-      viz.pre(viz.runs(8n, viz.bg(), ""), acc)
+      anim.pre(anim.runs(8n, viz.bg(), ""), acc)
     case 1n+q:
       viz.tiles.heat.line(q, n, first, (x - 1 : U32), thrs, ramp, table, pal, s,
         viz.tiles.heat.seat(first, x, thrs, ramp, table, pal, s, acc, U32.is_lt((first + x : U32), n)))
@@ -834,8 +739,8 @@ def viz.tiles.heat.rows(fuel: Nat, f: File, +n: U32, +per: U32, +first: U32, +s:
       IO.pure(File, f)
     case 1n+q:
       do IO<File>:
-        line : String = viz.pre("\n", viz.tiles.heat.line(U32.to_nat(per), n, first, (per - 1 : U32), thrs, ramp, table, pal, s, viz.runs(8n, viz.bg(), "")))
-        f2 : File <- viz.writen(20n, f, line)
+        line : String = anim.pre("\n", viz.tiles.heat.line(U32.to_nat(per), n, first, (per - 1 : U32), thrs, ramp, table, pal, s, anim.runs(8n, viz.bg(), "")))
+        f2 : File <- anim.writen(20n, f, line)
         viz.tiles.heat.rows(q, f2, n, per, first, (s + 1 : U32), thrs, ramp, table, pal)
 
 def viz.tiles.gap(f: File, +per: U32, first: Bool) -> IO(File):
@@ -844,7 +749,7 @@ def viz.tiles.gap(f: File, +per: U32, first: Bool) -> IO(File):
     case True{}:
       IO.pure(File, f)
     case False{}:
-      viz.writen(6n, f, viz.pre("\n", viz.runs(U32.to_nat(viz.tables.w(per)), viz.bg(), "")))
+      anim.writen(6n, f, anim.pre("\n", anim.runs(U32.to_nat(viz.tables.w(per)), viz.bg(), "")))
 
 def viz.tiles.rows(fuel: Nat, f: File, +n: U32, +per: U32, +first: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>, firstrow: Bool) -> IO(File):
   # the tile-rows: the gap, the border, the four heat rows, the border
@@ -854,10 +759,10 @@ def viz.tiles.rows(fuel: Nat, f: File, +n: U32, +per: U32, +first: U32, +thrs: L
     case 1n+q:
       do IO<File>:
         f1 : File <- viz.tiles.gap(f, per, firstrow)
-        +border : String = viz.pre("\n", viz.tiles.border.line(U32.to_nat(per), n, first, (per - 1 : U32), pal, viz.runs(8n, viz.bg(), "")))
-        f2 : File <- viz.writen(2n, f1, border)
+        +border : String = anim.pre("\n", viz.tiles.border.line(U32.to_nat(per), n, first, (per - 1 : U32), pal, anim.runs(8n, viz.bg(), "")))
+        f2 : File <- anim.writen(2n, f1, border)
         f3 : File <- viz.tiles.heat.rows(4n, f2, n, per, first, 0, thrs, ramp, table, pal)
-        f4 : File <- viz.writen(2n, f3, border)
+        f4 : File <- anim.writen(2n, f3, border)
         viz.tiles.rows(q, f4, n, per, (first + per : U32), thrs, ramp, table, pal, False{})
 
 def viz.tables.frame(+folder: String, +fn: U32, +n: U32, +per: U32, +rows: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>) -> IO(Unit):
@@ -867,9 +772,9 @@ def viz.tables.frame(+folder: String, +fn: U32, +n: U32, +per: U32, +rows: U32, 
     +h : U32 = viz.tables.h(rows)
     f : File <- IO.try(File, File.open(viz.path(folder, "tables", fn), "w"))
     head : File & Unit <- H.htry(File, Unit, File.write(f, ("P3\n" ++ U32.show(w) ++ " " ++ U32.show(h) ++ "\n255\n")))
-    f2 : File <- viz.writen(8n, H.hgive(File, Unit, head), viz.pre("\n", viz.runs(U32.to_nat(w), viz.bg(), "")))
+    f2 : File <- anim.writen(8n, H.hgive(File, Unit, head), anim.pre("\n", anim.runs(U32.to_nat(w), viz.bg(), "")))
     f3 : File <- viz.tiles.rows(U32.to_nat(rows), f2, n, per, 0, thrs, ramp, table, pal, True{})
-    f4 : File <- viz.writen(8n, f3, viz.pre("\n", viz.runs(U32.to_nat(w), viz.bg(), "")))
+    f4 : File <- anim.writen(8n, f3, anim.pre("\n", anim.runs(U32.to_nat(w), viz.bg(), "")))
     File.close(f4)
 
 def viz.tables.frames(fuel: Nat, +folder: String, +rooms: List<&2, D.Room>, +g: U32, +targets: Map<&2, U32>, +pal: Map<&2, String>, +fn: U32, +table: Map<&2, big.Big>) -> IO(Unit):
@@ -895,7 +800,7 @@ def viz.tables(+rooms: List<&2, D.Room>, +g: U32, +folder: String, +pal: Map<&2,
   do IO<Unit>:
     +targets : Map<&2, U32> = D.targets.of(g)
     +table : Map<&2, big.Big> = D.d0.rooms(rooms, g, 0, Map.new(&2, big.Big))
-    viz.mkdir((folder ++ "/tables"))
+    anim.mkdir((folder ++ "/tables"))
     IO.print("tables: every room's 4x4 distances, one frame per level\n")
     viz.tables.frames(10n, folder, rooms, g, targets, pal, 0, table)
 
@@ -911,7 +816,7 @@ def viz.setup(got: List<&2, D.Room> & U32 & Map<&2, U32>, +folder: String, +text
         +maxk : U32 = viz.max.k(g)
         +canvas : U32 = viz.pow(g, U32.to_nat((maxk + 1 : U32)))
         +pal : Map<&2, String> = viz.pal()
-        viz.mkdir((folder ++ "/growth"))
+        anim.mkdir((folder ++ "/growth"))
         IO.print("growth: T's recursive map, one frame per depth\n")
         viz.grow.frames(U32.to_nat((maxk + 1 : U32)), folder, rooms, g, t, 0n, 0, pal, canvas)
         viz.walks(rooms, g, t, folder, canvas, text)
@@ -924,6 +829,6 @@ def main() -> IO(Unit):
     args : List<String> <- IO.args()
     +path : String = H.input_path(args, "d12/sample.txt")
     +text : String <- H.read_file(path, 200000)
-    +folder : String = folder.of(path)
+    +folder : String = anim.folder.of(path)
     IO.print("the workshop at " ++ folder ++ ", animated\n")
     viz.setup(D.rooms.of(text), folder, text)

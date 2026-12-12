@@ -64,3 +64,24 @@ def L.pow2_spells_the_screen_convention():
 
 def L.pow2_squares_by_doubling():
   {==}
+
+def L.pre_prepends_in_order():
+  {==}
+
+def L.runs_repeats_the_color():
+  {==}
+
+def L.rev_turns_the_string_around():
+  {==}
+
+def L.d4_spells_four_digits():
+  {==}
+
+def L.folder_of_answers_dir_and_bare_name():
+  {==}
+
+def L.folder_of_a_relative_path():
+  {==}
+
+def L.folder_of_a_bare_name_without_extension():
+  {==}

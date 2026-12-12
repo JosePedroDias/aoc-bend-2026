@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../draw/anim.bend as anim
 import ./run.bend as D
 
 # d10/viz.bend — the broadcast, animated.
@@ -52,57 +53,6 @@ def viz.dir(lc: Char) -> U32:
       2
     case _:
       3
-
-def viz.digit(+k: U32, +pow: U32) -> Char:
-  # one decimal digit of k / pow, as a char
-  Chr{(48 + U32.mod(U32.div(k, pow), 10) : U32)}
-
-def viz.d4(+k: U32) -> String:
-  # the frame number as exactly four digits - ffmpeg's %04d pattern
-  SCon{viz.digit(k, 1000), SCon{viz.digit(k, 100), SCon{viz.digit(k, 10), SCon{viz.digit(k, 1), SNil{}}}}}
-
-def folder.end(name: String, ext: String) -> String:
-  # the walk's verdict: the segment before the last dot when there was
-  # one, the whole segment when there was none (both collected
-  # reversed: they turn around here)
-  match ext:
-    case SNil{}:
-      D.bc.rev(name, SNil{})
-    case SCon{c, t}:
-      D.bc.rev(ext, SNil{})
-
-def folder.go(p: String, st: String & String) -> String:
-  # the path walked: the chars since the last slash collected, rotated
-  # at each dot - the segment before the last dot is the name
-  match p st:
-    case SNil{}, (name, ext):
-      folder.end(name, ext)
-    case SCon{'/', t}, (name, ext):
-      folder.go(t, (SNil{}, SNil{}))
-    case SCon{'.', t}, (name, ext):
-      folder.go(t, (SNil{}, name))
-    case SCon{h, t}, (name, ext):
-      folder.go(t, (SCon{h, name}, ext))
-
-def folder.dir.go(p: String, seg: String, acc: String) -> String:
-  # the directory prefix accumulated: every finished segment joined
-  # back with its slash (paths are short - the joins are trivial)
-  match p:
-    case SNil{}:
-      acc
-    case SCon{'/', t}:
-      folder.dir.go(t, SNil{}, (acc ++ D.bc.rev(seg, SNil{}) ++ "/"))
-    case SCon{h, t}:
-      folder.dir.go(t, SCon{h, seg}, acc)
-
-def folder.dir(path: String) -> String:
-  # the input's directory, through the last slash ("" when none)
-  folder.dir.go(path, SNil{}, "")
-
-def folder.of(+path: String) -> String:
-  # the frames' folder: the input's own directory, the basename without
-  # its extension - the frames sit beside their input, inside d10
-  (folder.dir(path) ++ folder.go(path, (SNil{}, SNil{})))
 
 def viz.robset(key: String, acc: Set()) -> Set():
   # the robots' cells as a set - the key IS their positions, one Char
@@ -160,27 +110,9 @@ def viz.cell(walls: Set(), shelters: Set(), robset: Set(), +i: U32) -> String:
   # the cell's color: crystal, robot, shelter or path
   viz.cell.wall(shelters, robset, i, Set.has(walls, D.key.of(i)))
 
-def viz.pre(s: String, acc: String) -> String:
-  # s's chars consed onto acc's front: s prepended, in order (the frame
-  # builder's only string op - linear, no appends)
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      SCon{h, viz.pre(t, acc)}
-
-def viz.pixel(fuel: Nat, +color: String, acc: String) -> String:
-  # the cell's color prepended once per pixel of its square (scale 8):
-  # eight runs in order
-  match fuel:
-    case 0n:
-      acc
-    case 1n+q:
-      viz.pixel(q, color, viz.pre(color, acc))
-
 def viz.cell.run(walls: Set(), shelters: Set(), robset: Set(), +i: U32) -> String:
   # the cell's 8-pixel color run
-  viz.pixel(8n, viz.cell(walls, shelters, robset, i), "")
+  anim.runs(8n, viz.cell(walls, shelters, robset, i), "")
 
 def viz.cells(fuel: Nat, +walls: Set(), +shelters: Set(), +robset: Set(), +i: U32, acc: String) -> String:
   # one cell-row's pixels: each cell's run prepended, the cells walked
@@ -189,18 +121,7 @@ def viz.cells(fuel: Nat, +walls: Set(), +shelters: Set(), +robset: Set(), +i: U3
     case 0n:
       acc
     case 1n+q:
-      viz.cells(q, walls, shelters, robset, (i - 1 : U32), viz.pre(viz.cell.run(walls, shelters, robset, i), acc))
-
-def viz.writen(fuel: Nat, f: File, +line: String) -> IO(File):
-  # the same pixel-row written fuel times (the cell-row's 8), the
-  # handle handed back
-  match fuel:
-    case 0n:
-      IO.pure(File, f)
-    case 1n+q:
-      do IO<File>:
-        got : File & Unit <- H.htry(File, Unit, File.write(f, line))
-        viz.writen(q, H.hgive(File, Unit, got), line)
+      viz.cells(q, walls, shelters, robset, (i - 1 : U32), anim.pre(viz.cell.run(walls, shelters, robset, i), acc))
 
 def viz.rows(fuel: Nat, f: File, +walls: Set(), +shelters: Set(), +robset: Set(), +w: U32, +i: U32) -> IO(File):
   # the region's cell-rows (i the row's LAST cell index): one
@@ -212,8 +133,8 @@ def viz.rows(fuel: Nat, f: File, +walls: Set(), +shelters: Set(), +robset: Set()
       IO.pure(File, f)
     case 1n+q:
       do IO<File>:
-        line : String = viz.pre("\n", viz.cells(U32.to_nat(w), walls, shelters, robset, i, ""))
-        f2 : File <- viz.writen(8n, f, line)
+        line : String = anim.pre("\n", viz.cells(U32.to_nat(w), walls, shelters, robset, i, ""))
+        f2 : File <- anim.writen(8n, f, line)
         viz.rows(q, f2, walls, shelters, robset, w, (i + w : U32))
 
 # ---- the letter strip: the last movement, spelled -------------------------------
@@ -256,7 +177,7 @@ def viz.bits(row: String, +bg: String, acc: String) -> String:
     case SNil{}:
       acc
     case SCon{c, t}:
-      viz.bits(t, bg, viz.pixel(2n, viz.bit(c, bg), acc))
+      viz.bits(t, bg, anim.runs(2n, viz.bit(c, bg), acc))
 
 def viz.strip.line(row: String, +w: U32) -> String:
   # one glyph row drawn: each bit 2px, the ten pixels centered in the
@@ -264,7 +185,7 @@ def viz.strip.line(row: String, +w: U32) -> String:
   +wid : U32 = (w * 8 : U32)
   +ox : U32 = U32.div((wid - 10 : U32), 2)
   +tx : U32 = ((wid - 10 : U32) - ox : U32)
-  viz.pixel(U32.to_nat(ox), "16 20 26 ", viz.bits(D.bc.rev(row, SNil{}), "16 20 26 ", viz.pixel(U32.to_nat(tx), "16 20 26 ", "")))
+  anim.runs(U32.to_nat(ox), "16 20 26 ", viz.bits(D.bc.rev(row, SNil{}), "16 20 26 ", anim.runs(U32.to_nat(tx), "16 20 26 ", "")))
 
 def viz.strip.rows(fuel: Nat, f: File, g: String, +w: U32) -> IO(File):
   # the glyph's seven rows, each a pixel-row drawn and written twice
@@ -274,7 +195,7 @@ def viz.strip.rows(fuel: Nat, f: File, g: String, +w: U32) -> IO(File):
       IO.pure(File, f)
     case 1n+q, SCon{a, SCon{b, SCon{c, SCon{d, SCon{e, r}}}}}:
       do IO<File>:
-        f2 : File <- viz.writen(2n, f, viz.strip.line(SCon{a, SCon{b, SCon{c, SCon{d, SCon{e, SNil{}}}}}}, w))
+        f2 : File <- anim.writen(2n, f, viz.strip.line(SCon{a, SCon{b, SCon{c, SCon{d, SCon{e, SNil{}}}}}}, w))
         viz.strip.rows(q, f2, r, w)
     case 1n+q, _:
       IO.pure(File, f)          # dead: the glyph is seven rows
@@ -283,16 +204,16 @@ def viz.strip(f: File, g: String, +w: U32) -> IO(File):
   # the letter strip under the tile: a background line, the seven glyph
   # rows doubled, a background line - sixteen pixel-rows in all
   do IO<File>:
-    f1 : File <- viz.writen(1n, f, viz.pre("\n", viz.pixel(U32.to_nat((w * 8 : U32)), "16 20 26 ", "")))
+    f1 : File <- anim.writen(1n, f, anim.pre("\n", anim.runs(U32.to_nat((w * 8 : U32)), "16 20 26 ", "")))
     f2 : File <- viz.strip.rows(7n, f1, g, w)
-    viz.writen(1n, f2, viz.pre("\n", viz.pixel(U32.to_nat((w * 8 : U32)), "16 20 26 ", "")))
+    anim.writen(1n, f2, anim.pre("\n", anim.runs(U32.to_nat((w * 8 : U32)), "16 20 26 ", "")))
 
 # ---- the writer ---------------------------------------------------------------------
 
 def viz.path(+folder: String, +r: U32, +k: U32) -> String:
   # the frame's file name: folder/rN/DDDD.ppm, the region and frame
   # numbers 1-based and 4-digit
-  (folder ++ "/r" ++ U32.show((r + 1 : U32)) ++ "/" ++ viz.d4(k) ++ ".ppm")
+  (folder ++ "/r" ++ U32.show((r + 1 : U32)) ++ "/" ++ anim.d4(k) ++ ".ppm")
 
 def viz.write(path: String, walls: Set(), shelters: Set(), robset: Set(), +w: U32, +rows: U32, last: Char) -> IO(Unit):
   # the frame file: the P3 header (8 pixels per cell, the letter strip
@@ -327,12 +248,6 @@ def viz.frames(fuel: Nat, +folder: String, +r: U32, +k: U32, +shelters: Set(), +
         viz.frame.write(folder, r, k, walls, shelters, w, rows, key, last)
         viz.frames(q, folder, r, (k + 1 : U32), shelters, w, rows, t, lc, D.bc.move(walls, w, key, viz.dir(lc)))
 
-def viz.mkdir(+folder: String, +r: U32) -> IO(Unit):
-  # the region's frame folder created (mkdir -p carries the parent)
-  do IO<Unit>:
-    mk : Result<&1, &1, U32 & String, U32 & (String & String)> <- Process.run("/bin/mkdir", ["-p", (folder ++ "/r" ++ U32.show((r + 1 : U32)))], "", 4096, 5000)
-    IO.pure(Unit, Unit{})
-
 # ---- the regions ----------------------------------------------------------------------
 
 def viz.region.launch(+walls: Set(), +shelters: Set(), robots: List<&2, U32>, +w: U32, +folder: String, +r: U32, +word: String) -> IO(Unit):
@@ -342,7 +257,7 @@ def viz.region.launch(+walls: Set(), +shelters: Set(), robots: List<&2, U32>, +w
     rows : U32 = ((U32.div(D.bc.cap(Set.to_list(walls), 0), w) + 1 : U32))
     bag : List<&2, Char> = viz.chars(robots, Nil{})
     key : String = D.bc.key.of(bag, SNil{})
-    viz.mkdir(folder, r)
+    anim.mkdir((folder ++ "/r" ++ U32.show((r + 1 : U32))))
     viz.frames(U32.to_nat((viz.len(word, 0) + 1 : U32)), folder, r, 0, shelters, w, rows, word, Chr{0}, (walls, key))
 
 def viz.region.robots(+walls: Set(), +shelters: Set(), rest: List<&2, U32> & U32, +folder: String, +r: U32, +word: String) -> IO(Unit):
@@ -381,6 +296,6 @@ def main() -> IO(Unit):
     args : List<String> <- IO.args()
     +path : String = H.input_path(args, "d10/sample.txt")
     +text : String <- H.read_file(path, 100000)
-    +folder : String = folder.of(path)
+    +folder : String = anim.folder.of(path)
     IO.print("frames under " ++ folder ++ "/rN/\n")
     viz.region(U32.to_nat(D.regions.count(text)), folder, text, 0)
