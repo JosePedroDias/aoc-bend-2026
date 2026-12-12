@@ -1,6 +1,7 @@
 import Base
 import ./big.bend as big
 import ./text.bend as lines
+import ./grid.bend as grid
 
 # ===================================================================
 # The laws of Big: the falsifiable claims its arithmetic must
@@ -180,3 +181,49 @@ law empty_lines_never_join:
 law lines_of_join_round_trips:
   {lines.of(String.join(["ab", "cd", "ef"], "\n")) == ["ab", "cd", "ef"]
     : List<&2, String>}
+
+# ===================================================================
+# Grid: a text grid's numbers, and an Array depth for its size.
+
+# Width reads the first line's length; a bare text is its own width.
+law width_reads_the_first_line:
+  {grid.width("ab\ncd\nef") == 2 : U32}
+
+law width_of_a_bare_text_is_its_length:
+  {grid.width("ab") == 2 : U32}
+
+law width_of_the_empty_text_is_zero:
+  {grid.width("") == 0 : U32}
+
+# Cells counts the non-newline chars; a trailing newline adds no
+# cell, and the empty text holds none.
+law cells_count_the_non_newlines:
+  {grid.cells("ab\ncd") == 4 : U32}
+
+law a_trailing_newline_counts_no_cell:
+  {grid.cells("ab\n") == 2 : U32}
+
+law cells_of_the_empty_text_is_zero:
+  {grid.cells("") == 0 : U32}
+
+# The depth of the smallest power-of-two array that holds every
+# cell: zero and one need none, two needs one doubling, and the
+# doublings count up to lg of the next power of two - 2^16 holds 16
+# exactly - with 32 bounding every U32 count.
+law depth_of_zero_needs_no_doubling:
+  {grid.depth(0) == 0n : Nat}
+
+law depth_of_one_needs_no_doubling:
+  {grid.depth(1) == 0n : Nat}
+
+law depth_doubles_once_for_two:
+  {grid.depth(2) == 1n : Nat}
+
+law depth_counts_the_doublings:
+  {grid.depth(5) == 3n : Nat}
+
+law depth_is_lg_of_the_next_power_of_two:
+  {grid.depth(16) == 4n : Nat}
+
+law thirty_two_doublings_bound_every_u32:
+  {grid.depth(4294967295) == 32n : Nat}

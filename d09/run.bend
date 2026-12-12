@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/grid.bend as grid
 
 # https://adventofcode.com/2026/day/9
 #
@@ -45,48 +46,6 @@ import ../helpers.bend as H
 # what the off-board would. The masks: the six shapes '|-F7LJ' are their
 # two directions, '#' is all four (nothing may connect to it), '.' is
 # none (a damaged trace: no shape known yet).
-
-def width.of(s: String, acc: U32) -> U32:
-  # the first line's length: the chars before the first newline
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      match h:
-        case '\n':
-          acc
-        case _:
-          width.of(t, (acc + 1 : U32))
-
-def cells.of(s: String, acc: U32) -> U32:
-  # every char that is not a newline is a tile: width * height of them
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      match h:
-        case '\n':
-          cells.of(t, acc)
-        case _:
-          cells.of(t, (acc + 1 : U32))
-
-def depth.step(p: Nat, small: Bool, +cap: U32, +cells: U32, +depth: Nat) -> Nat:
-  # doubling cap until it holds every cell, counting the doublings as
-  # the array's depth; the Bool is a scrutinee parameter so the branch
-  # is a match, never a pick around the recursive call
-  # (bend guide pitfalls, runtime rule 1)
-  match p small:
-    case 0n, _:
-      depth
-    case 1n+q, True{}:
-      +c2 : U32 = (cap + cap : U32)
-      depth.step(q, U32.is_lt(c2, cells), c2, cells, (1n + depth : Nat))
-    case 1n+q, False{}:
-      depth
-
-def map.depth(+cells: U32) -> Nat:
-  # the depth of the power-of-two array that holds every cell
-  depth.step(32n, U32.is_lt(1, cells), 1, cells, 0n)
 
 def mask.of(h: Char) -> U32:
   # one tile's direction mask: up 1, down 2, left 4, right 8
@@ -255,11 +214,11 @@ def sweep(fuel: Nat, av: Array<U32> & Bool, +pw: U32, +cells: U32) -> Array<U32>
 
 def deduce.board(+s: String) -> Array<U32>:
   # the statement's board parsed and swept to its deduction fixpoint
-  +w : U32 = width.of(s, 0)
-  +cs : U32 = cells.of(s, 0)
+  +w : U32 = grid.width(s)
+  +cs : U32 = grid.cells(s)
   +pw : U32 = (w + 2 : U32)
   +pc : U32 = U32.mul(pw, (U32.div(cs, w) + 2 : U32))
-  sweep(U32.to_nat(pc), (board.of(s, pw, map.depth(pc)), True{}), pw, pc)
+  sweep(U32.to_nat(pc), (board.of(s, pw, grid.depth(pc)), True{}), pw, pc)
 
 # ---- the print time ------------------------------------------------------------------
 #
@@ -329,8 +288,8 @@ def score.of(av: Array<U32> & Score) -> Score:
 
 def part1(+s: String) -> Score:
   # the board deduced to its fixpoint, then every trace timed and summed
-  +w : U32 = width.of(s, 0)
-  +cs : U32 = cells.of(s, 0)
+  +w : U32 = grid.width(s)
+  +cs : U32 = grid.cells(s)
   +pw : U32 = (w + 2 : U32)
   +pc : U32 = U32.mul(pw, (U32.div(cs, w) + 2 : U32))
   a : Array<U32> = deduce.board(s)
@@ -361,7 +320,7 @@ def char.of(m: U32) -> Char:
     case _:
       '#'
 
-def grid.go(fuel: Nat, av: Array<U32> & U32, +pw: U32, +w: U32, +i: U32, +c: U32, +acc: String) -> String:
+def render.go(fuel: Nat, av: Array<U32> & U32, +pw: U32, +w: U32, +i: U32, +c: U32, +acc: String) -> String:
   # the inner board walked cell by cell: each tile appended, every row
   # after the first opened with '\n' - a row's first cell sits flat past
   # the frame's first, and from a row's last cell to the next row's first
@@ -375,15 +334,15 @@ def grid.go(fuel: Nat, av: Array<U32> & U32, +pw: U32, +w: U32, +i: U32, +c: U32
       +tile : String = Char.show(char.of(m))
       +acc2 : String = (acc ++ Bool.pick(String,
         Bool.and(U32.is_zero(c), U32.is_gt(i, (pw + 1 : U32))), "\n", "") ++ tile)
-      grid.go(f, Array.get(U32, a, i2), pw, w, i2, c2, acc2)
+      render.go(f, Array.get(U32, a, i2), pw, w, i2, c2, acc2)
 
-def grid.of(+s: String) -> String:
+def render.of(+s: String) -> String:
   # the statement's board, deduced, rendered back as text
-  +w : U32 = width.of(s, 0)
-  +cs : U32 = cells.of(s, 0)
+  +w : U32 = grid.width(s)
+  +cs : U32 = grid.cells(s)
   +pw : U32 = (w + 2 : U32)
   a : Array<U32> = deduce.board(s)
-  grid.go(U32.to_nat(cs), Array.get(U32, a, (pw + 1 : U32)), pw, w, (pw + 1 : U32), 0, "")
+  render.go(U32.to_nat(cs), Array.get(U32, a, (pw + 1 : U32)), pw, w, (pw + 1 : U32), 0, "")
 
 # ---- printing ------------------------------------------------------------------------
 
@@ -1344,11 +1303,11 @@ def part2(+s: String) -> Score:
   # the statement's second half: the repair search - the board deduced
   # to its fixpoint, the free cells' records built, the definite edges
   # merged into the forest, the search run over the edge states
-  +w : U32 = width.of(s, 0)
-  +cs : U32 = cells.of(s, 0)
+  +w : U32 = grid.width(s)
+  +cs : U32 = grid.cells(s)
   +pw : U32 = (w + 2 : U32)
   +pc : U32 = U32.mul(pw, (U32.div(cs, w) + 2 : U32))
-  p2.setup(map.depth(pc), pw, pc, s, deduce.board(s))
+  p2.setup(grid.depth(pc), pw, pc, s, deduce.board(s))
 
 def main() -> IO(Unit):
   do IO<Unit>:

@@ -40,7 +40,10 @@ Everything was developed and checked with **bend 2.0.40**.
   tail-recursive text-to-lines walk (Base's String.split overflows the
   machine stack past ~20 KB), answering in order or as a back-to-front
   bag with the empty lines dropped - distilled from d06, d07, d08, d11
-  and d12.
+  and d12. `grid.bend` is a text grid's width and cell count, and the
+  depth of the power-of-two Array that holds it whole - distilled from
+  d03, d04, d09 and d10 (d04's own comment already called its copy
+  "d03's").
 
 
 ## Commands

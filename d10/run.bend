@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/grid.bend as grid
 import ../lib/big.bend as big
 
 # https://adventofcode.com/2026/day/10
@@ -536,25 +537,9 @@ def bc.cap(keys: List<&2, String>, acc: U32) -> U32:
     case Con{k, t}:
       bc.cap(t, bc.cap.one(k, acc))
 
-def depth.step(+p: Nat, small: Bool, +cap: U32, +max: U32, depth: Nat) -> Nat:
-  # the depth of the power-of-two block that holds max entries whole
-  match p small:
-    case 0n, _:
-      depth
-    case 1n+q, True{}:
-      +c2 : U32 = (cap + cap : U32)
-      depth.step(q, U32.is_lt(c2, max), c2, max, (1n + depth : Nat))
-    case 1n+q, False{}:
-      depth
-
-def array.depth(+max: U32) -> Nat:
-  # the depth of the power-of-two array that holds the region whole
-  # (bend guide pitfalls, runtime rule 1. 32 doublings bound every U32 length)
-  depth.step(32n, U32.is_lt(1, max), 1, max, 0n)
-
 def bc.zero(cap: U32) -> Array<U32>:
   # the fresh zeroed block at the capacity the walls demand
-  depth : Nat = array.depth(cap)
+  depth : Nat = grid.depth(cap)
   [0 : U32^depth]
 
 def bc.count(chars: List<&2, Char>, acc: U32) -> U32:

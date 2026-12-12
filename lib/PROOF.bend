@@ -2,6 +2,7 @@ import Base
 import ./LAWS.bend as L
 import ./big.bend as big
 import ./text.bend as lines
+import ./grid.bend as grid
 
 # ===================================================================
 # The proofs of the laws in LAWS.bend, and this folder's own gate.
@@ -138,4 +139,40 @@ def L.empty_lines_never_join():
   {==}
 
 def L.lines_of_join_round_trips():
+  {==}
+
+def L.width_reads_the_first_line():
+  {==}
+
+def L.width_of_a_bare_text_is_its_length():
+  {==}
+
+def L.width_of_the_empty_text_is_zero():
+  {==}
+
+def L.cells_count_the_non_newlines():
+  {==}
+
+def L.a_trailing_newline_counts_no_cell():
+  {==}
+
+def L.cells_of_the_empty_text_is_zero():
+  {==}
+
+def L.depth_of_zero_needs_no_doubling():
+  {==}
+
+def L.depth_of_one_needs_no_doubling():
+  {==}
+
+def L.depth_doubles_once_for_two():
+  {==}
+
+def L.depth_counts_the_doublings():
+  {==}
+
+def L.depth_is_lg_of_the_next_power_of_two():
+  {==}
+
+def L.thirty_two_doublings_bound_every_u32():
   {==}

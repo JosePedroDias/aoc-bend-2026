@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/grid.bend as grid
 
 # https://adventofcode.com/2026/day/4
 #
@@ -87,24 +88,6 @@ def line.len(s: String, acc: U32) -> U32:
       acc
     case SCon{h, t}:
       line.len(t, (acc + 1 : U32))
-
-def depth.step(p: Nat, small: Bool, +cap: U32, +max: U32, +depth: Nat) -> Nat:
-  # doubling cap until it holds the barcode, counting the doublings as
-  # the array's depth; the Bool is a scrutinee parameter so the branch
-  # is a match, never a pick around the recursive call
-  # (bend guide pitfalls, runtime rule 1). 32 doublings bound every U32 length
-  match p small:
-    case 0n, _:
-      depth
-    case 1n+q, True{}:
-      +c2 : U32 = (cap + cap : U32)
-      depth.step(q, U32.is_lt(c2, max), c2, max, (1n + depth : Nat))
-    case 1n+q, False{}:
-      depth
-
-def array.depth(+max: U32) -> Nat:
-  # the depth of the power-of-two array that holds the barcode whole
-  depth.step(32n, U32.is_lt(1, max), 1, max, 0n)
 
 def line.fill(s: String, a: Array<U32>, +i: U32) -> Array<U32>:
   # the barcode's colors into the array: 0 for a '?', the code for a
@@ -193,7 +176,7 @@ def line.cost(+h: String) -> U32:
   # one barcode's shortest instruction list: its own scratch array,
   # every candidate refilled and passed
   +len : U32 = line.len(h, 0)
-  depth : Nat = array.depth(len)
+  depth : Nat = grid.depth(len)
   best.of(period.walk(U32.to_nat(len), h, ([0 : U32^depth], 0), len, 1))
 
 # ---- the answer ---------------------------------------------------------------
@@ -217,19 +200,6 @@ def part1(s: String) -> U32:
 # fails the candidate on its first clash and the later classes never
 # run; every candidate still runs (no early stop), which the
 # measurements in d04/README.md show the input cannot feel.
-
-def cells.of(s: String, acc: U32) -> U32:
-  # every char that is not a newline is a cell of the one barcode
-  # (d03's cells.of)
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      match h:
-        case '\n':
-          cells.of(t, acc)
-        case _:
-          cells.of(t, (acc + 1 : U32))
 
 def doc.fill(s: String, a: Array<U32>, +i: U32) -> Array<U32>:
   # the document into the array, newlines dropped: 0 for a '?', the
@@ -308,8 +278,8 @@ def period2.walk(fuel: Nat, av: Array<U32> & U32, +n: U32, +k: U32) -> Array<U32
 def part2(+s: String) -> U32:
   # the whole document one barcode: the newlines gone, the shortest
   # instruction list over all of it at once
-  +n : U32 = cells.of(s, 0)
-  depth : Nat = array.depth(n)
+  +n : U32 = grid.cells(s)
+  depth : Nat = grid.depth(n)
   best.of(period2.walk(U32.to_nat(n), (doc.fill(s, [0 : U32^depth], 0), 0), n, 1))
 
 # ---- part 2's floored twin: the same scan, started at the floor ---------------
@@ -340,7 +310,7 @@ def floor.scan(s: String, +n: U32, +lo: U32) -> U32:
   # floor is at least 1 and at most n, a line's cost never exceeding
   # its own length
   +start : U32 = Bool.pick(U32, U32.is_lt(1, lo), lo, 1)
-  depth : Nat = array.depth(n)
+  depth : Nat = grid.depth(n)
   best.of(period2.walk(U32.to_nat(((n - start : U32) + 1 : U32)),
     (doc.fill(s, [0 : U32^depth], 0), 0), n, start))
 
@@ -351,12 +321,12 @@ def floor.pick(+s: String, lo: U32, empty: Bool) -> U32:
     case True{}:
       0
     case False{}:
-      floor.scan(s, cells.of(s, 0), lo)
+      floor.scan(s, grid.cells(s), lo)
 
 def part2.floored(+s: String) -> U32:
   # the shipped scan, floored at the greatest per-line cost - the
   # twin the laws pin, not the walker the day ships
-  floor.pick(s, lines.max(s), U32.is_eq(cells.of(s, 0), 0))
+  floor.pick(s, lines.max(s), U32.is_eq(grid.cells(s), 0))
 
 # ---- part 2's forked twin: the same scan, run wide ----------------------------
 #
@@ -374,7 +344,7 @@ def window.best(s: String, +n: U32, +lo: U32, hi: U32) -> U32:
   # one fork's range lo..hi: its own copy of the barcode, the first
   # passing candidate among them, 0 if none. An over-forked empty range
   # (lo > hi) wraps its fuel to zero and answers none
-  sized : Nat = array.depth(n)
+  sized : Nat = grid.depth(n)
   best.of(period2.walk(U32.to_nat(((hi - lo : U32) + 1 : U32)),
     (doc.fill(s, [0 : U32^sized], 0), 0), n, lo))
 
@@ -391,7 +361,7 @@ def range.tree(+fuel: Nat, +s: String, +lo: U32, +hi: U32, +n: U32) -> U32:
 
 def part2.parallel.depth(+s: String, depth: Nat) -> U32:
   # the forked walk: 2^depth windows over the same candidates
-  +n : U32 = cells.of(s, 0)
+  +n : U32 = grid.cells(s)
   range.tree(depth, s, 1, n, n)
 
 def part2.parallel(+s: String) -> U32:

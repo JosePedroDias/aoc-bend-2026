@@ -46,7 +46,7 @@ def sample.large.done() -> String:
 # them, "and so on" to the published board.
 
 law the_walkthrough_deduces_the_published_board:
-  {D.grid.of(sample.walk()) == sample.walk.done() : String}
+  {D.render.of(sample.walk()) == sample.walk.done() : String}
 
 law the_walkthrough_costs_290521_microseconds:
   {D.part1(sample.walk()) == D.Score{0, 290521} : D.Score}
@@ -60,7 +60,7 @@ law the_walkthroughs_deduction_costs_the_same:
 # The tiny board: every trace known, deduced to itself.
 
 law the_tiny_board_deduces_to_itself:
-  {D.grid.of(sample.tiny()) == "F-7\n|#|\nL-J" : String}
+  {D.render.of(sample.tiny()) == "F-7\n|#|\nL-J" : String}
 
 law the_tiny_board_costs_50104_microseconds:
   {D.part1(sample.tiny()) == D.Score{0, 50104} : D.Score}
@@ -68,7 +68,7 @@ law the_tiny_board_costs_50104_microseconds:
 # The larger board: "a lot of damaged traces".
 
 law the_larger_board_deduces_the_published_board:
-  {D.grid.of(sample.large()) == sample.large.done() : String}
+  {D.render.of(sample.large()) == sample.large.done() : String}
 
 law the_larger_board_costs_1853455_microseconds:
   {D.part1(sample.large()) == D.Score{0, 1853455} : D.Score}
@@ -98,7 +98,7 @@ law the_corner_j_of_a_26_by_3_costs_26338:
 # fits, nothing prints.
 
 law a_lone_damaged_trace_stays_damaged:
-  {D.grid.of(".") == "." : String}
+  {D.render.of(".") == "." : String}
 
 law a_lone_damaged_trace_costs_nothing:
   {D.part1(".") == D.Score{0, 0} : D.Score}
@@ -108,7 +108,7 @@ law a_lone_damaged_trace_costs_nothing:
 # trace stays damaged, and the known trace still prints.
 
 law a_forced_trace_no_shape_fits_stays_damaged:
-  {D.grid.of(".-") == ".-" : String}
+  {D.render.of(".-") == ".-" : String}
 
 law the_forced_trace_scores_only_its_neighbor:
   {D.part1(".-") == D.Score{0, 3003} : D.Score}
@@ -117,7 +117,7 @@ law the_forced_trace_scores_only_its_neighbor:
 # cascade closes the whole loop.
 
 law a_two_by_two_deduces_a_closed_loop:
-  {D.grid.of("..\n..") == "F7\nLJ" : String}
+  {D.render.of("..\n..") == "F7\nLJ" : String}
 
 law the_closed_loop_costs_20060:
   {D.part1("..\n..") == D.Score{0, 20060} : D.Score}

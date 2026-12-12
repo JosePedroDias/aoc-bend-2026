@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/grid.bend as grid
 
 # https://adventofcode.com/2026/day/3
 # 
@@ -32,50 +33,6 @@ import ../helpers.bend as H
 # o3 has its corners at i, i+o2, i+o3 and i+o2+o3: four flags that must
 # sum to 4. Part 1's grid-aligned squares are the (o2, o3) = (d, d*width)
 # offsets; part 2 walks every pair.
-
-def width.of(s: String, acc: U32) -> U32:
-  # the first line's length: the chars before the first newline
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      match h:
-        case '\n':
-          acc
-        case _:
-          width.of(t, (acc + 1 : U32))
-
-def cells.of(s: String, acc: U32) -> U32:
-  # every char that is not a newline is a cell: width * height of them
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      match h:
-        case '\n':
-          cells.of(t, acc)
-        case _:
-          cells.of(t, (acc + 1 : U32))
-
-def depth.step(p: Nat, small: Bool, +cap: U32, +cells: U32, +depth: Nat) -> Nat:
-  # doubling cap until it holds every cell, counting the doublings as the
-  # array's depth; the Bool is a scrutinee parameter so the branch is a
-  # match, never a pick around the recursive call (bend guide pitfalls,
-  # runtime rule 1)
-  match p small:
-    case 0n, _:
-      depth
-    case 1n+q, True{}:
-      +c2 : U32 = (cap + cap : U32)
-      depth.step(q, U32.is_lt(c2, cells), c2, cells, (1n + depth : Nat))
-    case 1n+q, False{}:
-      depth
-
-def map.depth(+cells: U32) -> Nat:
-  # the depth of the power-of-two array that holds every cell; 32
-  # doublings bound every U32 cell count, and a real input never needs
-  # more than 17
-  depth.step(32n, U32.is_lt(1, cells), 1, cells, 0n)
 
 def map.fill(s: String, a: Array<U32>, +i: U32) -> Array<U32> & U32:
   # one walk: '#' plants a 1 at the flat index i, every other cell keeps
@@ -216,17 +173,17 @@ def count.spans(depth: Nat, s: String, +width: U32, +height: U32) -> U32:
 def part1(+s: String) -> U32:
   # the map flat, the grid-aligned orientations counted, the sum of all
   # found squares
-  +width : U32 = width.of(s, 0)
-  +cells : U32 = cells.of(s, 0)
+  +width : U32 = grid.width(s)
+  +cells : U32 = grid.cells(s)
   +height : U32 = U32.div(cells, width)
-  count.axis(map.depth(cells), s, width, height)
+  count.axis(grid.depth(cells), s, width, height)
 
 def part2(+s: String) -> U32:
   # the same, every rotation counted: every leg pair of every span
-  +width : U32 = width.of(s, 0)
-  +cells : U32 = cells.of(s, 0)
+  +width : U32 = grid.width(s)
+  +cells : U32 = grid.cells(s)
   +height : U32 = U32.div(cells, width)
-  count.spans(map.depth(cells), s, width, height)
+  count.spans(grid.depth(cells), s, width, height)
 
 def main() -> IO(Unit):
   do IO<Unit>:
