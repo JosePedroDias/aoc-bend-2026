@@ -36,7 +36,11 @@ Everything was developed and checked with **bend 2.0.40**.
   `big.bend` is a 64-bit integer as two U32 words - unsigned and signed
   (two's complement) compares, the schoolbook mul, decimal parse and
   spelling, an infinity sentinel - distilled from d08, d10, d11 and
-  d12, which had each hand-rolled their own.
+  d12, which had each hand-rolled their own. `text.bend` is the
+  tail-recursive text-to-lines walk (Base's String.split overflows the
+  machine stack past ~20 KB), answering in order or as a back-to-front
+  bag with the empty lines dropped - distilled from d06, d07, d08, d11
+  and d12.
 
 
 ## Commands

@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/text.bend as lines
 import ../lib/big.bend as big
 
 # https://adventofcode.com/2026/day/11
@@ -175,30 +176,6 @@ def ins.of(line: String) -> Ins:
   +ws : List<&2, String> = String.split(line, ' ')
   ins.of.cond(cond.of.got(List.get(&2, String, ws, 7n), List.get(&2, String, ws, 8n)),
     ins.word(List.get(&2, String, ws, 2n)), ws)
-
-def lines.push(chars: List<&2, Char>, lines: List<&2, String>) -> List<&2, String>:
-  # the finished line: its chars turned around into a string, consed
-  # onto the bag; an empty line pushes nothing
-  match chars:
-    case Nil{}:
-      lines
-    case _:
-      Con{String.from_list(List.reverse(&2, Char, chars)), lines}
-
-def lines.go(s: String, chars: List<&2, Char>, lines: List<&2, String>) -> List<&2, String>:
-  # the text walked char by char, one char per step; a newline ends the
-  # line
-  match s:
-    case SNil{}:
-      lines.push(chars, lines)
-    case SCon{'\n', t}:
-      lines.go(t, Nil{}, lines.push(chars, lines))
-    case SCon{h, t}:
-      lines.go(t, Con{h, chars}, lines)
-
-def lines.of(s: String) -> List<&2, String>:
-  # the text's lines, top to bottom
-  List.reverse(&2, String, lines.go(s, Nil{}, Nil{}))
 
 def prog.go(lines: List<&2, String>, bag: List<&2, Ins>) -> List<&2, Ins>:
   # the lines walked, one instruction folded per step, consed onto the

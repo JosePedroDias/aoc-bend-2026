@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/text.bend as lines
 
 # https://adventofcode.com/2026/day/7
 #
@@ -188,31 +189,8 @@ def line.of(line: String) -> Con:
   # one line split on its spaces
   line.ws(String.split(line, ' '))
 
-def lines.step(chars: List<&2, Char>, acc: List<&2, String>) -> List<&2, String>:
-  # the line done: its chars turned around into a string, consed onto
-  # the bag; an empty line never joins
-  match chars:
-    case Nil{}:
-      acc
-    case _:
-      Con{String.from_list(List.reverse(&2, Char, chars)), acc}
-
-def lines.go(s: String, cur: List<&2, Char>, acc: List<&2, String>) -> List<&2, String>:
-  # the text walked char by char, tail-recursively
-  match s:
-    case SNil{}:
-      lines.step(cur, acc)      # the last line, if any
-    case SCon{'\n', t}:
-      lines.go(t, Nil{}, lines.step(cur, acc))
-    case SCon{h, t}:
-      lines.go(t, Con{h, cur}, acc)
-
-def lines.of(s: String) -> List<&2, String>:
-  # the document's lines, back to front - a bag, so order never matters
-  lines.go(s, Nil{}, Nil{})
-
 def cons.keep(ls: List<&2, String>, acc: List<&2, Con>) -> List<&2, Con>:
-  # every line's instruction consed onto the bag; lines.of answers back
+  # every line's instruction consed onto the bag; lines.bag answers back
   # to front, so the bag comes out in the text's own order
   match ls:
     case Nil{}:
@@ -222,7 +200,7 @@ def cons.keep(ls: List<&2, String>, acc: List<&2, Con>) -> List<&2, Con>:
 
 def cons.of(s: String) -> List<&2, Con>:
   # the document's instruction list, in the text's own order
-  cons.keep(lines.of(s), Nil{})
+  cons.keep(lines.bag(s), Nil{})
 
 # ---- the state ------------------------------------------------------------------------
 #

@@ -1,6 +1,7 @@
 import Base
 import ./LAWS.bend as L
 import ./big.bend as big
+import ./text.bend as lines
 
 # ===================================================================
 # The proofs of the laws in LAWS.bend, and this folder's own gate.
@@ -116,4 +117,25 @@ def L.a_finite_count_is_not_infinite():
   {==}
 
 def L.equality_is_wordwise():
+  {==}
+
+def L.the_empty_text_has_no_lines():
+  {==}
+
+def L.one_line_without_a_newline():
+  {==}
+
+def L.the_trailing_newline_adds_no_line():
+  {==}
+
+def L.of_answers_in_the_text_s_own_order():
+  {==}
+
+def L.bag_answers_back_to_front():
+  {==}
+
+def L.empty_lines_never_join():
+  {==}
+
+def L.lines_of_join_round_trips():
   {==}

@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/text.bend as lines
 import ../lib/big.bend as big
 
 # https://adventofcode.com/2026/day/8
@@ -60,29 +61,6 @@ def num.got(got: Maybe<&2, Nat>) -> Nat:
 def num.of(w: String) -> Nat:
   num.got(Nat.read(w))
 
-def lines.step(chars: List<&2, Char>, acc: List<&2, String>) -> List<&2, String>:
-  # the line done: its chars turned around into a string, consed onto
-  # the bag; an empty line never joins
-  match chars:
-    case Nil{}:
-      acc
-    case _:
-      Con{String.from_list(List.reverse(&2, Char, chars)), acc}
-
-def lines.go(s: String, cur: List<&2, Char>, acc: List<&2, String>) -> List<&2, String>:
-  # the text walked char by char, tail-recursively
-  match s:
-    case SNil{}:
-      lines.step(cur, acc)      # the last line, if any
-    case SCon{'\n', t}:
-      lines.go(t, Nil{}, lines.step(cur, acc))
-    case SCon{h, t}:
-      lines.go(t, Con{h, cur}, acc)
-
-def lines.of(s: String) -> List<&2, String>:
-  # the parameter file's lines, back to front - a bag, so order never matters
-  lines.go(s, Nil{}, Nil{})
-
 def par.with.seed(p: Par, seed: String) -> Par:
   # the seed line's word kept as the seed
   match p:
@@ -136,7 +114,7 @@ def par.lines(ls: List<&2, String>, p: Par) -> Par:
 def par.of(s: String) -> Par:
   # the parameter file read whole: the seed, the password's position
   # and its length
-  par.lines(lines.of(s), Par{"", 0n, 0n})
+  par.lines(lines.bag(s), Par{"", 0n, 0n})
 
 # ---- the growth -----------------------------------------------------------------------
 #

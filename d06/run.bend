@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/text.bend as lines
 
 # https://adventofcode.com/2026/day/6
 #
@@ -78,31 +79,6 @@ def edges.join(es: List<&2, +Sigma<U32, _ => U32>>, acc: List<&2, +Sigma<U32, _ 
     case Con{e, t}:
       edges.join(t, Con{e, acc})
 
-def lines.step(chars: List<&2, Char>, acc: List<&2, String>) -> List<&2, String>:
-  # the line done: its chars turned around into a string, consed onto
-  # the bag; an empty line never joins - the walk needs no trim
-  match chars:
-    case Nil{}:
-      acc
-    case _:
-      Con{String.from_list(List.reverse(&2, Char, chars)), acc}
-
-def lines.go(s: String, cur: List<&2, Char>, acc: List<&2, String>) -> List<&2, String>:
-  # the text walked char by char, tail-recursively - Base's own
-  # String.split recurses once per char, and a real manual's text is
-  # deeper than the machine stack allows
-  match s:
-    case SNil{}:
-      lines.step(cur, acc)      # the last line, if any
-    case SCon{'\n', t}:
-      lines.go(t, Nil{}, lines.step(cur, acc))
-    case SCon{h, t}:
-      lines.go(t, Con{h, cur}, acc)
-
-def lines.of(s: String) -> List<&2, String>:
-  # the manual's lines, back to front - a bag, so order never matters
-  lines.go(s, Nil{}, Nil{})
-
 def edges.keep(ls: List<&2, String>, acc: List<&2, +Sigma<U32, _ => U32>>) -> List<&2, +Sigma<U32, _ => U32>>:
   # every line's wires onto the bag - a bag, so order never matters
   match ls:
@@ -113,7 +89,7 @@ def edges.keep(ls: List<&2, String>, acc: List<&2, +Sigma<U32, _ => U32>>) -> Li
 
 def edges.of(s: String) -> List<&2, +Sigma<U32, _ => U32>>:
   # the manual's whole wire bag: one line per light
-  edges.keep(lines.of(s), Nil{})
+  edges.keep(lines.bag(s), Nil{})
 
 def edges.count.go(es: List<&2, +Sigma<U32, _ => U32>>, acc: U32) -> U32:
   # the bag walked, one wire per step

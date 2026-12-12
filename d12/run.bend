@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/text.bend as lines
 import ../lib/big.bend as big
 
 # https://adventofcode.com/2026/day/12
@@ -98,31 +99,6 @@ type Room is Data:
   # list of sub-room indices, its mundane diagram as the set of open
   # cells
   Room{subs: List<&2, U32>, opens: Set()}
-
-def lines.push(chars: List<&2, Char>, lines: List<&2, String>) -> List<&2, String>:
-  # the finished line: its chars turned around into a string, consed
-  # onto the bag; an empty line pushes nothing
-  match chars:
-    case Nil{}:
-      lines
-    case _:
-      Con{String.from_list(List.reverse(&2, Char, chars)), lines}
-
-def lines.go(s: String, chars: List<&2, Char>, lines: List<&2, String>) -> List<&2, String>:
-  # the text walked char by char, a newline ending each line (d11's
-  # parse walk - the text is far deeper than a line, so the walk is
-  # the tail-recursive one; bend guide pitfalls, runtime rule 6)
-  match s:
-    case SNil{}:
-      lines.push(chars, lines)
-    case SCon{'\n', t}:
-      lines.go(t, Nil{}, lines.push(chars, lines))
-    case SCon{h, t}:
-      lines.go(t, Con{h, chars}, lines)
-
-def lines.of(s: String) -> List<&2, String>:
-  # the text's non-empty lines, top to bottom
-  List.reverse(&2, String, lines.go(s, Nil{}, Nil{}))
 
 def name.of(got: Maybe<&2, Char>) -> Char:
   # String.get's answer unwrapped
@@ -265,13 +241,13 @@ def row.of.second(got: Maybe<&2, String>) -> String:
     case None{}:
       ""    # dead: the schematic holds its rooms
 
-def lines.count(lines: List<&2, String>, n: Nat) -> Nat:
+def rooms.count(lines: List<&2, String>, n: Nat) -> Nat:
   # the lines counted: the group walk's fuel
   match lines:
     case Nil{}:
       n
     case Con{h, t}:
-      lines.count(t, (1n + n : Nat))
+      rooms.count(t, (1n + n : Nat))
 
 def rooms.of(s: String) -> List<&2, Room> & U32 & Map<&2, U32>:
   # the schematic parsed: the rooms in file order, the grid width, the
@@ -280,7 +256,7 @@ def rooms.of(s: String) -> List<&2, Room> & U32 & Map<&2, U32>:
   names : List<&2, Char> = names.go(lines, Nil{})
   +idx : Map<&2, U32> = names.idx(names)
   +g : U32 = row.len(row.of.second(List.get(&2, String, lines, 1n)), 0)
-  (rooms.build(lines.count(lines, 0n), idx, U32.to_nat(g), (lines, Nil{})), g, idx)
+  (rooms.build(rooms.count(lines, 0n), idx, U32.to_nat(g), (lines, Nil{})), g, idx)
 
 # ---- D0: the mundane rooms' own side-to-side distances ----------------------------
 #

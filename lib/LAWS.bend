@@ -1,5 +1,6 @@
 import Base
 import ./big.bend as big
+import ./text.bend as lines
 
 # ===================================================================
 # The laws of Big: the falsifiable claims its arithmetic must
@@ -144,3 +145,38 @@ law a_finite_count_is_not_infinite:
 # Equality is wordwise, after the arithmetic lands.
 law equality_is_wordwise:
   {big.is.eq(big.add(big.of(2), big.of(3)), big.of(5)) == True{} : Bool}
+
+# ===================================================================
+# Text: the tail-recursive lines walk. Base's String.split and
+# String.lines hold a machine-stack frame per char of the text
+# (bend guide pitfalls, runtime rule 6); these laws pin the walk's
+# shape, not its stack depth - five days ran it where the split
+# overflowed (d06, d07, d08, d11, d12).
+
+# The empty text has no lines; a text without a trailing newline
+# still has its last line; a trailing newline adds no line.
+law the_empty_text_has_no_lines:
+  {lines.of("") == [] : List<&2, String>}
+
+law one_line_without_a_newline:
+  {lines.of("ab") == ["ab"] : List<&2, String>}
+
+law the_trailing_newline_adds_no_line:
+  {lines.of("ab\n") == ["ab"] : List<&2, String>}
+
+# The order: of answers in the text's own order, bag back to front.
+law of_answers_in_the_text_s_own_order:
+  {lines.of("ab\ncd\nef") == ["ab", "cd", "ef"] : List<&2, String>}
+
+law bag_answers_back_to_front:
+  {lines.bag("ab\ncd\nef") == ["ef", "cd", "ab"] : List<&2, String>}
+
+# Empty lines never join, so no trim is needed on clean input.
+law empty_lines_never_join:
+  {lines.of("ab\n\ncd") == ["ab", "cd"] : List<&2, String>}
+
+# The walk joins with Base's own join: a round trip over a text with
+# no empty lines.
+law lines_of_join_round_trips:
+  {lines.of(String.join(["ab", "cd", "ef"], "\n")) == ["ab", "cd", "ef"]
+    : List<&2, String>}
