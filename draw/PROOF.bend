@@ -55,3 +55,12 @@ def L.circle_points_walk_four_sides():
 
 def L.text_stays_in_its_box():
   {==}
+
+def L.pow2_of_zero_is_one():
+  {==}
+
+def L.pow2_spells_the_screen_convention():
+  {==}
+
+def L.pow2_squares_by_doubling():
+  {==}

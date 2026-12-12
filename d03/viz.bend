@@ -2,6 +2,7 @@ import Base
 
 import ./run.bend as R
 import ../draw/draw.bend as D
+import ../draw/ppm.bend as P
 import ../lib/grid.bend as grid
 import ../helpers.bend as H
 
@@ -319,20 +320,9 @@ def paint.groups(grps: List<&2, Grp>, img: Image, +cols: U32, +P: U32, +scale: U
           +nrow : U32 = Bool.pick(U32, wrap, (rowc + 1 : U32), rowc)
           paint.groups(t, cap, cols, P, scale, depth, mid, ncol, nrow, s, width)
 
-def half.pow(fuel: Nat, +m: U32) -> U32:
-  # m doubled once per fuel: 2^fuel * m
-  match fuel:
-    case 0n:
-      m
-    case 1n+p:
-      half.pow(p, (m + m : U32))
-
 # ---- one part's sheet ----------------------------------------------------------
 
-type Sheet is Data:
-  Sheet{img: Image, depth: Nat, mid: U32, wpx: U32, hpx: U32}
-
-def sheet(+bag: List<&2, Sq>, s: String, +width: U32, +height: U32) -> Sheet:
+def sheet(+bag: List<&2, Sq>, s: String, +width: U32, +height: U32) -> P.Sheet:
   # the bag's contact sheet: a near-square grid of panels, the canvas the
   # smallest power of two that gives every panel room for its caption
   # strip and two pixels a cell - and never smaller than 512
@@ -342,65 +332,34 @@ def sheet(+bag: List<&2, Sq>, s: String, +width: U32, +height: U32) -> Sheet:
   +cols : U32 = U32.max(1, Bool.pick(U32, U32.is_ge((root * root : U32), panels), root, (root + 1 : U32)))
   +need : U32 = (cols * (((maxdim * 2 : U32) + 28 : U32) : U32) : U32)
   +depth : Nat = grid.depth(U32.max(need, 512))
-  +canvas : U32 = half.pow(depth, 1)
-  +mid : U32 = half.pow(Nat.sub(depth, 1n), 1)
-  +P : U32 = U32.div(canvas, cols)
-  +scale : U32 = U32.div((P - 28 : U32), maxdim)
+  +canvas : U32 = D.Draw.pow2(depth)
+  +mid : U32 = D.Draw.pow2(Nat.sub(depth, 1n))
+  +pan : U32 = U32.div(canvas, cols)
+  +scale : U32 = U32.div((pan - 28 : U32), maxdim)
   +rowsc : U32 = U32.max(1, U32.div((panels + (cols - 1 : U32) : U32), cols))
   +grps : List<&2, Grp> = groups(bag)
-  +img : Image = paint.groups(grps, Pix{D.Draw.rgb(13, 17, 23)}, cols, P, scale, depth, mid, 0, 0, s, width)
-  Sheet{img, depth, mid, (cols * P : U32), (rowsc * P : U32)}
+  +img : Image = paint.groups(grps, Pix{D.Draw.rgb(13, 17, 23)}, cols, pan, scale, depth, mid, 0, 0, s, width)
+  P.Sheet{img, depth, mid, (cols * pan : U32), (rowsc * pan : U32)}
 
-def sheets(aligned: List<&2, Sq>, every: List<&2, Sq>, +s: String, +width: U32, +height: U32) -> Sheet & Sheet:
+def sheets(aligned: List<&2, Sq>, every: List<&2, Sq>, +s: String, +width: U32, +height: U32) -> P.Sheet & P.Sheet:
   # the two sheets are independent pictures: one parallel call builds
   # both at once
   one two = sheet(aligned, s, width, height) sheet(every, s, width, height)
   (one, two)
 
-# ---- the export: the panel grid only, no margin ---------------------------------
+# ---- the export: draw/ppm.bend, cropped to the panel grid ------------------------
 #
 # The canvas has to be a power of two (it is an Image quadtree), but the
-# picture does not: each row is read out full width and cropped to the
-# grid's own pixels, and only the grid's rows are written. The shape is
-# draw/ppm.bend's, with one List.take per row.
+# picture does not: P.ppm.save.sheet crops every row to the panel grid's
+# own pixels and writes only the grid's rows.
 
-def viz.rows(fuel: Nat, f: File, +img: Image, +y: U32, +depth: Nat, +mid: U32, +wide: Nat, +wpx: Nat) -> IO(Unit):
-  # one grid row per step: the canvas row, read out and cropped
-  match fuel:
-    case 0n:
-      do IO<Unit>:
-        File.close(f)
-    case 1n+p:
-      do IO<Unit>:
-        path : List<&2, Bool> = D.Draw.path(depth, y, mid)
-        colors : List<&2, U32> = D.Draw.row(path, img, wide)
-        kept : List<&2, U32> = List.take(&2, U32, colors, wpx)
-        bytes : List<&2, U32> = D.Draw.row.bytes(kept, Nil{})
-        got : File & Unit <- H.htry(File, Unit, File.write_bytes(f, bytes))
-        viz.rows(p, H.hgive(File, Unit, got), img, (y + 1 : U32), depth, mid, wide, wpx)
-
-def viz.save(+name: String, +depth: Nat, +mid: U32, +wide: Nat, +wpx: Nat, +hpx: Nat, img: Image) -> IO(Unit):
-  # the sheet as a P6 PPM, wpx x hpx and nothing else
-  do IO<Unit>:
-    f : File <- IO.try(File, File.open(name, "w"))
-    got : File & Unit <- H.htry(File, Unit, File.write(f,
-      "P6\n" ++ Nat.show(wpx) ++ " " ++ Nat.show(hpx) ++ "\n255\n"))
-    viz.rows(hpx, H.hgive(File, Unit, got), img, 0, depth, mid, wide, wpx)
-    IO.print("wrote " ++ name ++ " (" ++ Nat.show(wpx) ++ "x" ++ Nat.show(hpx) ++ ")")
-
-def sheet.save(+name: String, got: Sheet) -> IO(Unit):
-  # one sheet as a P6 PPM, cropped to its panel grid
-  match got:
-    case Sheet{img, depth, +mid, wpx, hpx}:
-      do IO<Unit>:
-        viz.save(name, depth, mid, U32.to_nat((mid + mid : U32)), U32.to_nat(wpx), U32.to_nat(hpx), img)
-
-def sheet.save.both(got: Sheet & Sheet) -> IO(Unit):
+def sheet.save.both(got: P.Sheet & P.Sheet) -> IO(Unit):
+  # the two sheets as P6 PPMs, cropped to their panel grids
   match got:
     case (one, two):
       do IO<Unit>:
-        _ : Unit <- sheet.save("d03/viz1.ppm", one)
-        sheet.save("d03/viz2.ppm", two)
+        _ : Unit <- P.ppm.save.sheet("d03/viz1.ppm", one)
+        P.ppm.save.sheet("d03/viz2.ppm", two)
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -415,5 +374,5 @@ def main() -> IO(Unit):
       ++ U32.show(panels.count(aligned, 0, 0)) ++ " spans")
     IO.print("part 2: " ++ Nat.show(List.length(&2, Sq, every)) ++ " squares, "
       ++ U32.show(panels.count(every, 0, 0)) ++ " spans")
-    both : Sheet & Sheet = sheets(aligned, every, text, width, height)
+    both : P.Sheet & P.Sheet = sheets(aligned, every, text, width, height)
     sheet.save.both(both)

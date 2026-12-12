@@ -32,6 +32,17 @@ import Base
 def Draw.rgb(r: U32, g: U32, b: U32) -> U32:
   ((r * 65536 : U32) + ((g * 256 : U32) + b : U32) : U32)
 
+# ---- screen sizes --------------------------------------------------------
+
+def Draw.pow2(k: Nat) -> U32:
+  # 2^k - a screen's side from its depth, half of it from one less
+  match k:
+    case 0n:
+      1
+    case 1n+p:
+      +h : U32 = Draw.pow2(p)
+      (h + h : U32)
+
 # ---- pixel set and read -------------------------------------------------
 
 # Which quadrant a point lands in. The picks construct tiny data values,

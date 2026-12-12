@@ -157,3 +157,17 @@ def text_agrees() -> Bool:
 
 law text_stays_in_its_box:
   {text_agrees() == True{} : Bool}
+
+# ===================================================================
+# Screen sizes: the pow2 words for the header's own convention - a
+# screen is 2^depth pixels wide, its mid half of that.
+
+law pow2_of_zero_is_one:
+  {D.Draw.pow2(0n) == 1 : U32}
+
+# The header's own example: depth 8 is a 256-wide screen, mid 128.
+law pow2_spells_the_screen_convention:
+  {D.Draw.pow2(8n) == 256 : U32}
+
+law pow2_squares_by_doubling:
+  {(D.Draw.pow2(4n) * D.Draw.pow2(4n) : U32) == D.Draw.pow2(8n) : U32}

@@ -2,6 +2,7 @@ import Base
 
 import ./run.bend as R
 import ../draw/draw.bend as D
+import ../draw/ppm.bend as P
 import ../lib/grid.bend as grid
 import ../helpers.bend as H
 
@@ -217,19 +218,6 @@ def viz.setup.obs(got: Array<U32> & U32, +pw: U32, +pc: U32, +depth: Nat, +s: St
 # samples, 5 on the 140x140 real mainboard - and rounds up to a power
 # of two for the quadtree.
 
-type Sheet is Data:
-  # one drawn board: the image, its quadtree depth, the half width, and
-  # the canvas side - the export's shape
-  Sheet{img: Image, depth: Nat, mid: U32, side: U32}
-
-def viz.half.pow(fuel: Nat, +m: U32) -> U32:
-  # m doubled once per fuel: 2^fuel * m - the canvas side from its depth
-  match fuel:
-    case 0n:
-      m
-    case 1n+p:
-      viz.half.pow(p, (m + m : U32))
-
 def viz.cell.draw(img: Image, m: U32, +px0: U32, +py0: U32, +cx: U32, +cy: U32, +scale: U32, +h: U32, +depth: Nat, +mid: U32, +w2: U32, +col: U32, +dim: U32, +hot: U32) -> Image:
   # one cell's mask as picture: the six trace shapes stroked through the
   # cell center - '|' the vertical pipe, '-' the horizontal one, 'F' down
@@ -300,7 +288,7 @@ def viz.board.go(fuel: Nat, +i: U32, +x: U32, +y: U32, +w: U32, +bx: U32, +by: U
         (y + Bool.to_u32(wrap) : U32), w, bx, by, scale, depth, mid, w2, col, dim, hot,
         viz.board.step(Array.get(U32, a, i), img, bx, by, x, y, scale, depth, mid, w2, col, dim, hot))
 
-def viz.sheet(a: Array<U32>, +cap: String, +w: U32, +h: U32, +pw: U32) -> Sheet:
+def viz.sheet(a: Array<U32>, +cap: String, +w: U32, +h: U32, +pw: U32) -> P.Sheet:
   # one board as a sheet: the page in near-black, a panel under the
   # grid, the caption over it, the cells painted. The canvas the
   # smallest power of two that holds the board at 3..48 pixels a cell
@@ -310,8 +298,8 @@ def viz.sheet(a: Array<U32>, +cap: String, +w: U32, +h: U32, +pw: U32) -> Sheet:
   +wide : U32 = (w * scale : U32)
   +tall : U32 = (h * scale : U32)
   +depth : Nat = grid.depth(U32.max((U32.max(wide, tall) + 96 : U32), 512))
-  +canvas : U32 = viz.half.pow(depth, 1)
-  +mid : U32 = viz.half.pow(Nat.sub(depth, 1n), 1)
+  +canvas : U32 = D.Draw.pow2(depth)
+  +mid : U32 = D.Draw.pow2(Nat.sub(depth, 1n))
   +bx : U32 = U32.div((canvas - wide : U32), 2)
   +by : U32 = (28 + U32.div(((canvas - 28 : U32) - tall : U32), 2) : U32)
   +w2 : U32 = U32.max(1, U32.min(6, U32.div(scale, 8)))
@@ -322,9 +310,9 @@ def viz.sheet(a: Array<U32>, +cap: String, +w: U32, +h: U32, +pw: U32) -> Sheet:
   +painted : Image = viz.board.go(U32.to_nat((w * h : U32)), (pw + 1 : U32), 0, 0, w,
     bx, by, scale, depth, mid, w2, D.Draw.rgb(134, 239, 172), D.Draw.rgb(95, 105, 122), D.Draw.rgb(235, 158, 82),
     (capd, a))
-  Sheet{painted, depth, mid, canvas}
+  P.Sheet{painted, depth, mid, canvas, canvas}
 
-def viz.board.sheet(got: Array<U32> & R.Score, +label: String, +w: U32, +h: U32, +pw: U32) -> R.Score & Sheet:
+def viz.board.sheet(got: Array<U32> & R.Score, +label: String, +w: U32, +h: U32, +pw: U32) -> R.Score & P.Sheet:
   # the board timed (part 1's own walk, the board answered back for the
   # drawing) and drawn, its caption the label plus the score
   match got:
@@ -333,38 +321,13 @@ def viz.board.sheet(got: Array<U32> & R.Score, +label: String, +w: U32, +h: U32,
 
 # ---- the export (draw/ppm.bend's shape) ------------------------------------------
 
-def viz.rows(fuel: Nat, f: File, +img: Image, +y: U32, +depth: Nat, +mid: U32, +wide: Nat) -> IO(Unit):
-  # one canvas row per step, read out of the quadtree and written as PPM
-  # bytes
-  match fuel:
-    case 0n:
-      do IO<Unit>:
-        File.close(f)
-    case 1n+p:
-      do IO<Unit>:
-        path : List<&2, Bool> = D.Draw.path(depth, y, mid)
-        colors : List<&2, U32> = D.Draw.row(path, img, wide)
-        bytes : List<&2, U32> = D.Draw.row.bytes(colors, Nil{})
-        got : File & Unit <- H.htry(File, Unit, File.write_bytes(f, bytes))
-        viz.rows(p, H.hgive(File, Unit, got), img, (y + 1 : U32), depth, mid, wide)
-
-def viz.write(+name: String, got: Sheet) -> IO(Unit):
-  # one sheet as a P6 PPM, the whole canvas
-  match got:
-    case Sheet{+img, +depth, +mid, +side}:
-      do IO<Unit>:
-        f : File <- IO.try(File, File.open(name, "w"))
-        written : File & Unit <- H.htry(File, Unit, File.write(f,
-          ("P6\n" ++ U32.show(side) ++ " " ++ U32.show(side) ++ "\n255\n")))
-        viz.rows(U32.to_nat(side), H.hgive(File, Unit, written), img, 0, depth, mid, U32.to_nat(side))
-
-def viz.done.print(+tag: String, +name: String, got: R.Score & Sheet) -> IO(Unit):
+def viz.done.print(+tag: String, +name: String, got: R.Score & P.Sheet) -> IO(Unit):
   # the answer pair split: the score printed, the sheet written
   match got:
     case (sc, sheet):
       do IO<Unit>:
         IO.print(tag ++ R.score.show(sc) ++ " us")
-        viz.write(name, sheet)
+        P.ppm.save.sheet(name, sheet)
 
 # ---- main ------------------------------------------------------------------------
 
