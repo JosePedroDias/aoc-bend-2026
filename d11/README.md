@@ -143,14 +143,14 @@ dense run of two — the seam the two branches hand each other.
 
 The day as shipped (both parts), peak resident set size in brackets —
 the interpreted runs carry the JS lane's own runtime, the compiled
-binary is the program alone:
+binary is the program alone. All numbers on bend 2.0.41:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d11/run.bend` (interpreted, the sample) | 0.2 s | ~175 MB |
-| `bend d11/run.bend d11/input.txt` (interpreted) | 0.4 s | ~180 MB |
-| `./d11/run d11/input.txt` (compiled) | 0.07 s | ~8 MB |
-| `bend d11/PROOF.bend` (the gate, 31 laws) | 2.3 s | ~300 MB |
+| `bend d11/run.bend` (interpreted, the sample) | 0.14 s | ~130 MB |
+| `bend d11/run.bend d11/input.txt` (interpreted) | 0.34 s | ~284 MB |
+| `./d11/run d11/input.txt` (compiled) | 0.04 s | ~8 MB |
+| `bend d11/PROOF.bend` (the gate, 31 laws) | 1.9 s | ~219 MB |
 
 ## Files
 

@@ -25,19 +25,23 @@ the build time came from the shell's `time` around the compile call.
 Peak memory is the whole process - for the interpreted
 run that includes the bun runtime the interpreter lives in.
 
-All numbers are the sample, one M-series laptop (macbook M2 Pro); your chip will differ.
+All numbers are the sample, one M-series laptop (macbook M2 Pro),
+measured on bend 2.0.41; your chip will differ.
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d01/run.bend` (interpreted) | 0.15 s | ~104 MB |
-| `./d01/run` (compiled) | 0.47 s | 1.4 MB |
+| `bend d01/run.bend` (interpreted) | 0.11 s | ~89 MB |
+| `./d01/run` (compiled, first run after the build) | 0.46 s | 1.7 MB |
+| `./d01/run` (compiled, steady state) | 0.01 s | 1.7 MB |
 
-The compiled build takes ~0.8 s: the day imports no library,
+The compiled build takes ~1.2 s: the day imports no library,
 so the emitted C is small and clang is quick with it.
 
-At this size the interpreted run wins on wall clock - the compiled binary's startup
-dominates a 21-line sample - and loses 74x on memory.
-Real work flips the trade the other way; take new numbers before believing either direction.
+The binary's first run after the build pays a one-off ~0.45 s warm-up
+(d04's README pins it); after that a 21-line sample answers in 0.01 s
+against the interpreter's 0.11 s, at ~50x less memory (1.7 MB against
+~89 MB). Real work only widens the gap; take new numbers before
+believing either direction.
 
 Re-take the numbers any time:
 

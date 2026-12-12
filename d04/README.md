@@ -97,32 +97,32 @@ agreement is the drift check the bench exists for. The table itself
 measures what the number costs to compute.
 
 Both lanes against the real input, wall and peak memory, median of 3
-(the slowest interpreted row measured once); `seq` is the shipped
-`part2`, each `depth` row the forked twin:
+(the slowest interpreted row measured once), all on bend 2.0.41;
+`seq` is the shipped `part2`, each `depth` row the forked twin:
 
 | lane | mode | wall | peak RSS |
 |---|---|---|---|
-| interpreted | `seq` | 0.18 s | 191 MB |
-| interpreted | depth 4 (16 windows) | 0.19 s | 198 MB |
-| interpreted | depth 8 (256) | 0.53 s | 246 MB |
-| interpreted | depth 12 (4096) | 5.7 s | 290 MB |
-| compiled | `seq` | 14 ms | 2.4 MB |
-| compiled | depth 4 | 16 ms | 2.4 MB |
-| compiled | depth 8 | 45 ms | 2.4 MB |
-| compiled | depth 12 | 560 ms | 2.4 MB |
+| interpreted | `seq` | 0.14 s | ~136 MB |
+| interpreted | depth 4 (16 windows) | 0.16 s | ~140 MB |
+| interpreted | depth 8 (256) | 0.31 s | ~178 MB |
+| interpreted | depth 12 (4096) | 2.7 s | ~221 MB |
+| compiled | `seq` | 10 ms | 2.2 MB |
+| compiled | depth 4 | 10 ms | 2.2 MB |
+| compiled | depth 8 | 40 ms | 2.2 MB |
+| compiled | depth 12 | 520 ms | 2.2 MB |
 
 The verdict: **at this scale the fork has nothing to win.** Compiled,
 both walkers finish inside process startup; the fork's entry fee — one
 whole-barcode fill per window — is all it ever collects, and the fee
 grows with the depth while the scan it buys never grows at all: 4096
-windows cost half a second of refills compiled, ten times that
+windows cost half a second of refills compiled, five times that
 interpreted. Memory tells the same story — on top of the interpreted
-lane's ~117 MB floor (a print-only program; the next section pins it),
+lane's ~24 MB floor (a print-only program; the next section pins it),
 the fork holds tens of MB of per-window barcode copies (the runtime
 reclaiming the finished windows' arrays) while the compiled lane never
-leaves its 2.4 MB baseline. The runtime really does run sibling subtrees
-concurrently — the interpreted lane runs ~300% cpu on the sequential
-walker, and the compiled fork approaches a full core (98% cpu) only at
+leaves its 2.2 MB baseline. The runtime really does run sibling subtrees
+concurrently — the interpreted lane runs ~330% cpu on the sequential
+walker, and the compiled fork approaches a full core (96% cpu) only at
 depth 12 — but that concurrency is spent rebuilding what the
 sequential walker fills once. Forks pay where per-branch work dwarfs
 the rebuild; measure before forking. The sequential walker ships.
@@ -139,13 +139,13 @@ below. The floor is free to compute: part 1's fold walks every
 line's cost anyway.
 
 Measured on the input, there is nothing to collect. Single runs put
-the shipped scan at 0.27 s and the floored one at 0.30 s (interpreted
-— the same startup-dominated band as the tables' 0.18–0.20 s medians
-of 3), and the gap is the line-cost fold the floored run carries for
-its floor — the same fold part 1 pays anyway — minus a handful of
-skipped candidate deaths too cheap to feel: bad candidates die in
-their first class or two, the measurement that already removed the
-early stop. The shipped part 2 keeps scanning from k = 1; the twin
+the shipped scan at 0.19 s and the floored one at 0.16 s (interpreted
+— the same startup-dominated band as the tables' 0.14–0.17 s medians
+of 3), and the gap is the handful of candidate deaths the floor skips
+minus the line-cost fold the floored run carries for it — the same
+fold part 1 pays anyway: bad candidates die in their first class or
+two, too cheap to feel in either direction. The shipped part 2 keeps
+scanning from k = 1; the twin
 stays as the lemma's witness, its soundness pinned by three laws —
 the statement's dearest line costs six, the floored scan still
 answers the statement's 16, and the floor may sit exactly on the
@@ -155,19 +155,20 @@ answer without skipping past it.
 
 The day as shipped, apart from the experiment above: `run.bend`
 answering the full input in one run — part 1's independent per-line
-fold plus part 2's sequential walk, the strategy the verdict settled on:
+fold plus part 2's sequential walk, the strategy the verdict settled on.
+All numbers on bend 2.0.41:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d04/run.bend d04/input.txt` (interpreted) | 0.20 s | ~200 MB |
-| `./d04/run d04/input.txt` (compiled) | ~20 ms | 3.5 MB |
+| `bend d04/run.bend d04/input.txt` (interpreted) | 0.17 s | ~149 MB |
+| `./d04/run d04/input.txt` (compiled) | ~20 ms | 3.3 MB |
 
-(The compiled row's first-ever run after a build pays a one-off ~0.7 s
+(The compiled row's first-ever run after a build pays a one-off ~0.3 s
 warm-up; the table is the steady state.)
 
 (The interpreted row's memory wants its floor known: a bend program
-that only prints already peaks at ~117 MB interpreted, so the bun
-runtime is over half the day's total — the rest is the two parts'
+that only prints already peaks at ~24 MB interpreted, so the bun
+runtime is a sixth of the day's total — the rest is the two parts'
 reduction graphs, arrays and strings.)
 
 Re-take the numbers any time:

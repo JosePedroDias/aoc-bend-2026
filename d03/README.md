@@ -267,18 +267,20 @@ Peak memory is the whole process - for the interpreted
 run that includes the bun runtime the interpreter lives in.
 
 All numbers are the real input (a 141×141 map), one M-series laptop
-(macbook M2 Pro); your chip will differ.
+(macbook M2 Pro), measured on bend 2.0.41; your chip will differ.
+(The compiled rows are the steady state; the first-ever run after a
+build pays a one-off ~0.7 s warm-up, d04's README pins it.)
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d03/run.bend d03/input.txt` (interpreted) | 1.87 s | ~154 MB |
-| `./d03/run d03/input.txt` (compiled) | 0.44 s | 2.0 MB |
+| `bend d03/run.bend d03/input.txt` (interpreted) | 1.59 s | ~120 MB |
+| `./d03/run d03/input.txt` (compiled) | 0.40 s | 2.0 MB |
 
-The compiled build takes ~0.7 s.
+The compiled build takes ~0.5 s.
 
 Day 3's work is real at last: part 2's walk tests ~33M candidate squares,
 four reads each, so the wall clock is earned and not startup - the
-compiled binary wins on both time (4.2x) and memory (77x), day 2's
+compiled binary wins on both time (4x) and memory (60x), day 2's
 trade with the volume turned up.
 
 The picture maker (`d03/viz.bend`) draws each part as a contact
@@ -294,8 +296,8 @@ fills into the image quadtrees.
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d03/viz.bend` (interpreted) | 10.9 s | ~1.1 GB |
-| `./d03/viz` (compiled) | 4.7 s | 57 MB |
+| `bend d03/viz.bend` (interpreted) | 7.5 s | ~1.0 GB |
+| `./d03/viz` (compiled) | 2.8 s | ~55 MB |
 
 Re-take the numbers any time:
 

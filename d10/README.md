@@ -147,14 +147,14 @@ gated:
 
 The day as shipped (peak resident set size in brackets — the
 interpreted runs carry the JS lane's own runtime, the compiled binary
-is the program alone):
+is the program alone). All numbers on bend 2.0.41:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d10/run.bend` (interpreted, the sample) | 0.4 s | 400 MB |
-| `bend d10/run.bend d10/input.txt` (interpreted) | 28 s | 1.3 GB |
-| `./d10/run d10/input.txt` (compiled) | 2.1 s | 66 MB |
-| `bend d10/PROOF.bend` (the gate, 22 laws) | 10 s | 410 MB |
+| `bend d10/run.bend` (interpreted, the sample) | 0.27 s | ~291 MB |
+| `bend d10/run.bend d10/input.txt` (interpreted) | 19.4 s | ~697 MB |
+| `./d10/run d10/input.txt` (compiled) | 1.33 s | ~66 MB |
+| `bend d10/PROOF.bend` (the gate, 22 laws) | ~10 s | ~304 MB |
 
 Part 2's A* is what makes the compiled run seconds: it expands only
 what the per-robot distance bound leaves within the answer (the

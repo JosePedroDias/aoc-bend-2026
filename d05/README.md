@@ -118,18 +118,18 @@ all gated:
 
 The day as shipped, both parts. Interpreted rows are the median of 3;
 the compiled row is the steady state after its one-off build warm-up
-(d04's README pins the warm-up):
+(d04's README pins the warm-up). All numbers on bend 2.0.41:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d05/run.bend` (interpreted, the sample: 4268 / 35332647) | 0.77 s | — |
-| `bend d05/run.bend d05/input.txt` (interpreted) | 0.87 s | ~460 MB |
-| `./d05/run d05/input.txt` (compiled) | ~50 ms | 3.7 MB |
-| `bend d05/PROOF.bend` (the gate, 37 laws) | 6.5 s | — |
+| `bend d05/run.bend` (interpreted, the sample: 4268 / 35332647) | 0.54 s | — |
+| `bend d05/run.bend d05/input.txt` (interpreted) | 0.60 s | ~375 MB |
+| `./d05/run d05/input.txt` (compiled) | ~40 ms | 3.9 MB |
+| `bend d05/PROOF.bend` (the gate, 37 laws) | 6.0 s | ~376 MB |
 
-The interpreted lane holds its ~117 MB print-only floor (d04's
+The interpreted lane holds its ~24 MB print-only floor (d04's
 measurement) plus both parts' state — part 1's reachable list and
-part 2's two crit-bit trees and frontier lists — and runs ~2.5× CPU
+part 2's two crit-bit trees and frontier lists — and runs ~2.7× CPU
 while it walks. The gate sits well under the pipeline's one-minute
 rule. Re-take any time:
 

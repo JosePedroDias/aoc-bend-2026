@@ -84,14 +84,14 @@ target light 7 → **(12,22)**, uniquely.
 
 The day as shipped, both parts (peak resident set size in brackets -
 the interpreted runs carry the JS lane's own runtime, the compiled
-binary is the program alone):
+binary is the program alone). All numbers on bend 2.0.41:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d06/run.bend` (interpreted, the sample) | 0.2 s | 145 MB |
-| `bend d06/run.bend d06/input.txt` (interpreted) | 1.7 s | 240 MB |
-| `./d06/run d06/input.txt` (compiled) | 0.6 s wall, 0.2 s compute | 3 MB |
-| `bend d06/PROOF.bend` (the gate, 19 laws) | 54 s | 228 MB |
+| `bend d06/run.bend` (interpreted, the sample) | 0.13 s | ~119 MB |
+| `bend d06/run.bend d06/input.txt` (interpreted) | 0.88 s | ~188 MB |
+| `./d06/run d06/input.txt` (compiled) | 0.14 s wall, 0.13 s compute | 3.2 MB |
+| `bend d06/PROOF.bend` (the gate, 19 laws) | ~51 s | ~200 MB |
 
 The first draft walked the grid quadratically (each round's frontier
 seeded with the previous one), costing minutes interpreted and 15 s

@@ -27,17 +27,19 @@ Peak memory is the whole process - for the interpreted
 run that includes the bun runtime the interpreter lives in.
 
 All numbers are the real input (~1000 colors), one M-series laptop
-(macbook M2 Pro); your chip will differ.
+(macbook M2 Pro), measured on bend 2.0.41; your chip will differ.
+(The compiled row is the steady state; its first-ever run after a
+build pays a one-off ~0.4 s warm-up, d04's README pins it.)
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d02/run.bend d02/input.txt` (interpreted) | 0.23 s | ~139 MB |
-| `./d02/run d02/input.txt` (compiled) | 0.05 s | 1.3 MB |
+| `bend d02/run.bend d02/input.txt` (interpreted) | 0.20 s | ~121 MB |
+| `./d02/run d02/input.txt` (compiled) | 0.03 s | 1.6 MB |
 
 Unlike day 1's sample, the work is real here: part 2 picks the
 furthest of the remaining colors at every step, so the walk rescans
 the bag per instruction and the wall clock is earned, not startup -
-the compiled binary wins on both time (4.6x) and memory (107x).
+the compiled binary wins on both time (7x) and memory (75x).
 
 Re-take the numbers any time:
 

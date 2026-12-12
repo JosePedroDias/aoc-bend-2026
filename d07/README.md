@@ -176,19 +176,19 @@ disappear into exact zero-tests and shifts.
 
 The day as shipped, both parts (peak resident set size in brackets —
 the interpreted runs carry the JS lane's own runtime, the compiled
-binary is the program alone):
+binary is the program alone). All numbers on bend 2.0.41:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d07/run.bend` (interpreted, the sample) | 0.5 s | 397 MB |
-| `bend d07/run.bend d07/input.txt` (interpreted) | 1.0 s | 518 MB |
-| `./d07/run d07/input.txt` (compiled) | 0.24 s wall, 0.21 s compute | 3 MB |
-| `bend d07/PROOF.bend` (the gate, 69 laws) | 17 s | 446 MB |
+| `bend d07/run.bend` (interpreted, the sample) | 0.3 s | ~273 MB |
+| `bend d07/run.bend d07/input.txt` (interpreted) | 0.55 s | ~380 MB |
+| `./d07/run d07/input.txt` (compiled) | 0.17 s wall, 0.16 s compute | 3.0 MB |
+| `bend d07/PROOF.bend` (the gate, 69 laws) | ~16 s | ~383 MB |
 
-Part 1 alone sat at the JS lane's own startup (0.2 s interpreted);
-part 2 re-runs the whole part-1 pipeline for its own fixpoint and then
-eliminates, which adds about half a second interpreted — and the
-compiled binary runs the entire two-part solve in a quarter second.
+Part 1 alone sits at the JS lane's own startup; part 2 re-runs the
+whole part-1 pipeline for its own fixpoint and then eliminates, which
+keeps the whole interpreted solve at half a second — and the compiled
+binary runs the entire two-part solve in 0.17 s.
 
 ## Files
 

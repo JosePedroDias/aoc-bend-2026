@@ -160,14 +160,14 @@ moved to the run).
 
 The day as shipped, peak resident set size in brackets — the
 interpreted runs carry the JS lane's own runtime, the compiled binary
-is the program alone:
+is the program alone. All numbers on bend 2.0.41:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d12/run.bend` (interpreted, the sample) | 0.3 s | ~300 MB |
-| `bend d12/run.bend d12/input.txt` (interpreted) | 17 s | ~630 MB |
-| `./d12/run d12/input.txt` (compiled) | 4.5 s | ~4 MB |
-| `bend d12/PROOF.bend` (the gate, 15 laws) | 22 s | ~360 MB |
+| `bend d12/run.bend` (interpreted, the sample) | 0.22 s | ~227 MB |
+| `bend d12/run.bend d12/input.txt` (interpreted) | 9.6 s | ~404 MB |
+| `./d12/run d12/input.txt` (compiled) | 3.54 s | ~3.4 MB |
+| `bend d12/PROOF.bend` (the gate, 15 laws) | ~21 s | ~288 MB |
 
 ## The workshop, animated
 

@@ -147,17 +147,17 @@ Forty-five laws, in `LAWS.bend`:
 
 The day as shipped, both parts (peak resident set size in brackets —
 the interpreted runs carry the JS lane's own runtime, the compiled
-binary is the program alone):
+binary is the program alone). All numbers on bend 2.0.41:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d08/run.bend` (interpreted, the sample) | 0.17 s | 159 MB |
-| `bend d08/run.bend d08/input.txt` (interpreted) | 0.17 s | 162 MB |
-| `./d08/run d08/input.txt` (compiled) | 0.02 s | 1.7 MB |
-| `bend d08/PROOF.bend` (the gate, 45 laws) | 6.6 s | 234 MB |
+| `bend d08/run.bend` (interpreted, the sample) | 0.14 s | ~129 MB |
+| `bend d08/run.bend d08/input.txt` (interpreted) | 0.13 s | ~127 MB |
+| `./d08/run d08/input.txt` (compiled) | 0.01 s | 1.6 MB |
+| `bend d08/PROOF.bend` (the gate, 45 laws) | 6.5 s | ~223 MB |
 
 Part 2 costs the run nothing measurable — the trace derives each
-letter in ~82 probes of exact 64-bit arithmetic — and the gate's 6.6
+letter in ~82 probes of exact 64-bit arithmetic — and the gate's 6.5
 seconds are dominated by the full deep law, the eight `edebcaac`
 letters reduced through the checker (~652 triangle probes, each a
 law-pinned schoolbook mul).

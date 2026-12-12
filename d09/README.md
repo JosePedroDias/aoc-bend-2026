@@ -210,14 +210,14 @@ PNGs (the repo ignores both).
 
 The day as shipped (both parts), peak resident set size in brackets -
 the interpreted runs carry the JS lane's own runtime, the compiled binary
-is the program alone:
+is the program alone. All numbers on bend 2.0.41:
 
 | run call | wall | peak memory |
 |---|---|---|
-| `bend d09/run.bend` (interpreted, the 6×6) | 0.3 s | 230 MB |
-| `bend d09/run.bend d09/input.txt` (interpreted) | 1.5 s | 850 MB |
-| `./d09/run d09/input.txt` (compiled) | 0.8 s | 120 MB |
-| `bend d09/PROOF.bend` (the gate, 32 laws) | 46 s | ~360 MB |
+| `bend d09/run.bend` (interpreted, the 6×6) | 0.21 s | ~165 MB |
+| `bend d09/run.bend d09/input.txt` (interpreted) | 1.44 s | ~754 MB |
+| `./d09/run d09/input.txt` (compiled) | 0.28 s | ~114 MB |
+| `bend d09/PROOF.bend` (the gate, 32 laws) | ~47 s | ~304 MB |
 
 ## Files
 
