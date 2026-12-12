@@ -2,6 +2,7 @@ import Base
 
 import ./run.bend as R
 import ../draw/draw.bend as D
+import ../lib/grid.bend as grid
 import ../helpers.bend as H
 
 # The boards the answers measure, drawn as the statement's own glyphs:
@@ -308,7 +309,7 @@ def viz.sheet(a: Array<U32>, +cap: String, +w: U32, +h: U32, +pw: U32) -> Sheet:
   +scale : U32 = U32.max(3, U32.min(48, U32.div(768, maxdim)))
   +wide : U32 = (w * scale : U32)
   +tall : U32 = (h * scale : U32)
-  +depth : Nat = R.map.depth(U32.max((U32.max(wide, tall) + 96 : U32), 512))
+  +depth : Nat = grid.depth(U32.max((U32.max(wide, tall) + 96 : U32), 512))
   +canvas : U32 = viz.half.pow(depth, 1)
   +mid : U32 = viz.half.pow(Nat.sub(depth, 1n), 1)
   +bx : U32 = U32.div((canvas - wide : U32), 2)
@@ -371,12 +372,12 @@ def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
     +text : String <- H.read_file(H.input_path(args, "d09/sample6x6a.txt"), 1000000)
-    +w : U32 = R.width.of(text, 0)
-    +cs : U32 = R.cells.of(text, 0)
+    +w : U32 = grid.width(text)
+    +cs : U32 = grid.cells(text)
     +h : U32 = U32.div(cs, w)
     +pw : U32 = (w + 2 : U32)
     +pc : U32 = U32.mul(pw, (h + 2 : U32))
-    +depth : Nat = R.map.depth(pc)
+    +depth : Nat = grid.depth(pc)
     # part 2: the repair search, answering the board it found
     searched : Maybe<&1, Array<U32>> = viz.setup.obs(R.p2.obs(R.deduce.board(text), pc), pw, pc, depth, text)
     repaired : Array<U32> = viz.repaired(searched, text)

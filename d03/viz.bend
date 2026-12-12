@@ -2,6 +2,7 @@ import Base
 
 import ./run.bend as R
 import ../draw/draw.bend as D
+import ../lib/grid.bend as grid
 import ../helpers.bend as H
 
 # The day 3 answer as two contact sheets, one per part: one panel per
@@ -340,7 +341,7 @@ def sheet(+bag: List<&2, Sq>, s: String, +width: U32, +height: U32) -> Sheet:
   +root : U32 = D.Draw.isqrt(17n, 0, 65535, panels)
   +cols : U32 = U32.max(1, Bool.pick(U32, U32.is_ge((root * root : U32), panels), root, (root + 1 : U32)))
   +need : U32 = (cols * (((maxdim * 2 : U32) + 28 : U32) : U32) : U32)
-  +depth : Nat = R.map.depth(U32.max(need, 512))
+  +depth : Nat = grid.depth(U32.max(need, 512))
   +canvas : U32 = half.pow(depth, 1)
   +mid : U32 = half.pow(Nat.sub(depth, 1n), 1)
   +P : U32 = U32.div(canvas, cols)
@@ -405,11 +406,11 @@ def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
     +text : String <- H.read_file(H.input_path(args, "d03/input.txt"), 100000)
-    +width : U32 = R.width.of(text, 0)
-    +cells : U32 = R.cells.of(text, 0)
+    +width : U32 = grid.width(text)
+    +cells : U32 = grid.cells(text)
     +height : U32 = U32.div(cells, width)
-    +aligned : List<&2, Sq> = aligned.bag(R.map.depth(cells), text, width, height)
-    +every : List<&2, Sq> = squares.bag(R.map.depth(cells), text, width, height)
+    +aligned : List<&2, Sq> = aligned.bag(grid.depth(cells), text, width, height)
+    +every : List<&2, Sq> = squares.bag(grid.depth(cells), text, width, height)
     IO.print("part 1: " ++ Nat.show(List.length(&2, Sq, aligned)) ++ " squares, "
       ++ U32.show(panels.count(aligned, 0, 0)) ++ " spans")
     IO.print("part 2: " ++ Nat.show(List.length(&2, Sq, every)) ++ " squares, "

@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/big.bend as big
 import ./run.bend as D
 
 # d12/viz.bend — the workshop, animated.
@@ -550,18 +551,18 @@ def viz.walk.frames(fuel: Nat, +folder: String, +phase: String, +opens: Set(), +
         fn2 : U32 <- viz.walk.write.if(folder, phase, fn, opens, pathset2, ew, ee, fs, w, canvas, U32.is_eq(U32.mod(j, stride), 0))
         viz.walk.frames(q, folder, phase, opens, ew, ee, fs, w, canvas, stride, Con{h2, t2}, (j + 1 : U32), fn2, pathset2)
 
-def viz.agree.print(mine: D.Big, theirs: D.Big, ok: Bool) -> IO(Unit):
+def viz.agree.print(mine: big.Big, theirs: big.Big, ok: Bool) -> IO(Unit):
   # the agreement verdict: the walk and the contraction spell the same
   # count, or the disagreement spelled
   match ok:
     case True{}:
-      IO.print("  the contraction agrees: " ++ D.big.show(theirs) ++ " steps\n")
+      IO.print("  the contraction agrees: " ++ big.show(theirs) ++ " steps\n")
     case False{}:
-      IO.print("  MISMATCH: the walk says " ++ D.big.show(mine) ++ ", the contraction says " ++ D.big.show(theirs) ++ "\n")
+      IO.print("  MISMATCH: the walk says " ++ big.show(mine) ++ ", the contraction says " ++ big.show(theirs) ++ "\n")
 
-def viz.agree.route(+mine: D.Big, +theirs: D.Big) -> IO(Unit):
+def viz.agree.route(+mine: big.Big, +theirs: big.Big) -> IO(Unit):
   # the walk's own count checked against the contraction's
-  viz.agree.print(mine, theirs, D.big.is.eq(mine, theirs))
+  viz.agree.print(mine, theirs, big.is.eq(mine, theirs))
 
 def viz.walk.phase(+k: Nat, +rooms: List<&2, D.Room>, +g: U32, +t: U32, +folder: String, +phase: String, +canvas: U32, +text: String) -> IO(Unit):
   # the depth-k deployed workshop walked: the floor's open cells
@@ -584,7 +585,7 @@ def viz.walk.phase(+k: Nat, +rooms: List<&2, D.Room>, +g: U32, +t: U32, +folder:
     IO.print("  " ++ phase ++ ": " ++ U32.show((steps + 1 : U32)) ++ " cells, " ++ U32.show(steps) ++ " steps")
     fn : U32 <- viz.walk.frames(U32.to_nat((steps + 2 : U32)), folder, phase, opens, ew, ee, f, w, canvas, stride, path, 0, 0, Set.new())
     IO.print(" - " ++ U32.show(fn) ++ " frames, one per " ++ U32.show(stride) ++ " cells\n")
-    viz.agree.route(D.big.of(steps), D.part.n(k, text))
+    viz.agree.route(big.of(steps), D.part.n(k, text))
 
 def viz.walk.maybe(+rooms: List<&2, D.Room>, +g: U32, +t: U32, +folder: String, +text: String, once: Bool) -> IO(Unit):
   # the once-expanded walk, when its floor still fits the canvas (2px
@@ -656,20 +657,20 @@ def viz.per(n: U32) -> U32:
   # the tile grid's side: the smallest r with r*r seating the rooms
   viz.per.go(10n, n, 1)
 
-def viz.mul16(+d: D.Big) -> D.Big:
+def viz.mul16(+d: big.Big) -> big.Big:
   # the distance scaled by sixteen (four doublings)
-  +d2 : D.Big = D.big.add(d, d)
-  +d4 : D.Big = D.big.add(d2, d2)
-  +d8 : D.Big = D.big.add(d4, d4)
-  D.big.add(d8, d8)
+  +d2 : big.Big = big.add(d, d)
+  +d4 : big.Big = big.add(d2, d2)
+  +d8 : big.Big = big.add(d4, d4)
+  big.add(d8, d8)
 
-def viz.thr(fuel: Nat, +m: D.Big, prev: D.Big, acc: List<&2, D.Big>) -> List<&2, D.Big>:
+def viz.thr(fuel: Nat, +m: big.Big, prev: big.Big, acc: List<&2, big.Big>) -> List<&2, big.Big>:
   # the sixteen thresholds: m, 2m, ..., 16m (a bag - the count walks it)
   match fuel:
     case 0n:
       acc
     case 1n+q:
-      +t2 : D.Big = D.big.add(prev, m)
+      +t2 : big.Big = big.add(prev, m)
       viz.thr(q, m, t2, Con{t2, acc})
 
 def viz.heat.step(cnt: U32, lt: Bool) -> U32:
@@ -680,13 +681,13 @@ def viz.heat.step(cnt: U32, lt: Bool) -> U32:
     case False{}:
       cnt
 
-def viz.heat.count(thrs: List<&2, D.Big>, +d16: D.Big, cnt: U32) -> U32:
+def viz.heat.count(thrs: List<&2, big.Big>, +d16: big.Big, cnt: U32) -> U32:
   # the thresholds counted that the scaled distance tops - the bucket
   match thrs:
     case Nil{}:
       cnt
     case Con{h, t}:
-      viz.heat.count(t, d16, viz.heat.step(cnt, D.big.is.lt(h, d16)))
+      viz.heat.count(t, d16, viz.heat.step(cnt, big.is.lt(h, d16)))
 
 def viz.ramp() -> List<&2, String>:
   # the seventeen buckets' colors, cold to hot (the zero diagonal darkest)
@@ -706,7 +707,7 @@ def viz.ramp.at(fuel: Nat, colors: List<&2, String>) -> String:
     case _, Nil{}:
       "0 0 0 "    # dead: the ramp holds its seventeen
 
-def viz.slot.inf(+thrs: List<&2, D.Big>, +ramp: List<&2, String>, +d: D.Big, inf: Bool) -> String:
+def viz.slot.inf(+thrs: List<&2, big.Big>, +ramp: List<&2, String>, +d: big.Big, inf: Bool) -> String:
   # the seam verdict: the infinity black, the finite distance bucketed
   match inf:
     case True{}:
@@ -714,11 +715,11 @@ def viz.slot.inf(+thrs: List<&2, D.Big>, +ramp: List<&2, String>, +d: D.Big, inf
     case False{}:
       viz.ramp.at(U32.to_nat(viz.heat.count(thrs, viz.mul16(d), 0)), ramp)
 
-def viz.slot.color(+thrs: List<&2, D.Big>, +ramp: List<&2, String>, +d: D.Big) -> String:
+def viz.slot.color(+thrs: List<&2, big.Big>, +ramp: List<&2, String>, +d: big.Big) -> String:
   # the slot's color: the infinity black or its bucket's ramp color
-  viz.slot.inf(thrs, ramp, d, D.big.is.inf(d))
+  viz.slot.inf(thrs, ramp, d, big.is.inf(d))
 
-def viz.max.lt(+d: D.Big, +max: D.Big, lt: Bool) -> D.Big:
+def viz.max.lt(+d: big.Big, +max: big.Big, lt: Bool) -> big.Big:
   # the comparison verdict: the larger kept
   match lt:
     case True{}:
@@ -726,19 +727,19 @@ def viz.max.lt(+d: D.Big, +max: D.Big, lt: Bool) -> D.Big:
     case False{}:
       max
 
-def viz.max.inf(+d: D.Big, +max: D.Big, inf: Bool) -> D.Big:
+def viz.max.inf(+d: big.Big, +max: big.Big, inf: Bool) -> big.Big:
   # the seam verdict: the infinities passed by
   match inf:
     case True{}:
       max
     case False{}:
-      viz.max.lt(d, max, D.big.is.lt(max, d))
+      viz.max.lt(d, max, big.is.lt(max, d))
 
-def viz.max.seat(+max: D.Big, +d: D.Big) -> D.Big:
+def viz.max.seat(+max: big.Big, +d: big.Big) -> big.Big:
   # one slot's distance folded: the finite larger kept
-  viz.max.inf(d, max, D.big.is.inf(d))
+  viz.max.inf(d, max, big.is.inf(d))
 
-def viz.max.tgt(sides: List<&2, U32>, +table: Map<&2, D.Big>, +i: U32, +s: U32, max: D.Big) -> D.Big:
+def viz.max.tgt(sides: List<&2, U32>, +table: Map<&2, big.Big>, +i: U32, +s: U32, max: big.Big) -> big.Big:
   # the four target sides walked: each slot's distance folded
   match sides:
     case Nil{}:
@@ -746,7 +747,7 @@ def viz.max.tgt(sides: List<&2, U32>, +table: Map<&2, D.Big>, +i: U32, +s: U32, 
     case Con{+t2, ts}:
       viz.max.tgt(ts, table, i, s, viz.max.seat(max, D.D.get(table, D.D.key(i, s, t2))))
 
-def viz.max.src(sides: List<&2, U32>, +table: Map<&2, D.Big>, +i: U32, max: D.Big) -> D.Big:
+def viz.max.src(sides: List<&2, U32>, +table: Map<&2, big.Big>, +i: U32, max: big.Big) -> big.Big:
   # the four source sides walked: each's targets walked
   match sides:
     case Nil{}:
@@ -754,7 +755,7 @@ def viz.max.src(sides: List<&2, U32>, +table: Map<&2, D.Big>, +i: U32, max: D.Bi
     case Con{+s, t}:
       viz.max.src(t, table, i, viz.max.tgt(D.sides4(), table, i, s, max))
 
-def viz.max.go(rooms: List<&2, D.Room>, +i: U32, +table: Map<&2, D.Big>, max: D.Big) -> D.Big:
+def viz.max.go(rooms: List<&2, D.Room>, +i: U32, +table: Map<&2, big.Big>, max: big.Big) -> big.Big:
   # the rooms walked: the farthest finite distance in the level's tables
   match rooms:
     case Nil{}:
@@ -762,7 +763,7 @@ def viz.max.go(rooms: List<&2, D.Room>, +i: U32, +table: Map<&2, D.Big>, max: D.
     case Con{h, t}:
       viz.max.go(t, (i + 1 : U32), table, viz.max.src(D.sides4(), table, i, max))
 
-def viz.tile.cells(fuel: Nat, +t: U32, +thrs: List<&2, D.Big>, +ramp: List<&2, String>, +table: Map<&2, D.Big>, +i: U32, +s: U32, acc: String) -> String:
+def viz.tile.cells(fuel: Nat, +t: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +i: U32, +s: U32, acc: String) -> String:
   # one tile's four slot colors, the columns walked right to left
   match fuel:
     case 0n:
@@ -771,7 +772,7 @@ def viz.tile.cells(fuel: Nat, +t: U32, +thrs: List<&2, D.Big>, +ramp: List<&2, S
       viz.tile.cells(q, (t - 1 : U32), thrs, ramp, table, i, s,
         viz.runs(20n, viz.slot.color(thrs, ramp, D.D.get(table, D.D.key(i, s, t))), acc))
 
-def viz.tile.heat(+thrs: List<&2, D.Big>, +ramp: List<&2, String>, +table: Map<&2, D.Big>, +pal: Map<&2, String>, +i: U32, +s: U32) -> String:
+def viz.tile.heat(+thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>, +i: U32, +s: U32) -> String:
   # one tile's heat pixel-row: the room's palette color the border, its
   # four slot colors the cells
   viz.runs(2n, viz.pal.at(pal, i), viz.tile.cells(4n, 3, thrs, ramp, table, i, s, viz.runs(2n, viz.pal.at(pal, i), "")))
@@ -801,7 +802,7 @@ def viz.tiles.border.line(fuel: Nat, +n: U32, +first: U32, +x: U32, +pal: Map<&2
       viz.tiles.border.line(q, n, first, (x - 1 : U32), pal,
         viz.tiles.border.seat(first, x, pal, acc, U32.is_lt((first + x : U32), n)))
 
-def viz.tiles.heat.left(+first: U32, +x: U32, +thrs: List<&2, D.Big>, +ramp: List<&2, String>, +table: Map<&2, D.Big>, +pal: Map<&2, String>, +s: U32, +acc: String, leftmost: Bool) -> String:
+def viz.tiles.heat.left(+first: U32, +x: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>, +s: U32, +acc: String, leftmost: Bool) -> String:
   # the row-position verdict: the leftmost tile carries no gap
   match leftmost:
     case True{}:
@@ -809,7 +810,7 @@ def viz.tiles.heat.left(+first: U32, +x: U32, +thrs: List<&2, D.Big>, +ramp: Lis
     case False{}:
       viz.pre(viz.runs(6n, viz.bg(), ""), viz.pre(viz.tile.heat(thrs, ramp, table, pal, (first + x : U32), s), acc))
 
-def viz.tiles.heat.seat(+first: U32, +x: U32, +thrs: List<&2, D.Big>, +ramp: List<&2, String>, +table: Map<&2, D.Big>, +pal: Map<&2, String>, +s: U32, +acc: String, ok: Bool) -> String:
+def viz.tiles.heat.seat(+first: U32, +x: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>, +s: U32, +acc: String, ok: Bool) -> String:
   # the room verdict: the tile's heat row and the gap prepended
   match ok:
     case True{}:
@@ -817,7 +818,7 @@ def viz.tiles.heat.seat(+first: U32, +x: U32, +thrs: List<&2, D.Big>, +ramp: Lis
     case False{}:
       acc
 
-def viz.tiles.heat.line(fuel: Nat, +n: U32, +first: U32, +x: U32, +thrs: List<&2, D.Big>, +ramp: List<&2, String>, +table: Map<&2, D.Big>, +pal: Map<&2, String>, +s: U32, +acc: String) -> String:
+def viz.tiles.heat.line(fuel: Nat, +n: U32, +first: U32, +x: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>, +s: U32, +acc: String) -> String:
   # one source side's pixel-line across the tile-row
   match fuel:
     case 0n:
@@ -826,7 +827,7 @@ def viz.tiles.heat.line(fuel: Nat, +n: U32, +first: U32, +x: U32, +thrs: List<&2
       viz.tiles.heat.line(q, n, first, (x - 1 : U32), thrs, ramp, table, pal, s,
         viz.tiles.heat.seat(first, x, thrs, ramp, table, pal, s, acc, U32.is_lt((first + x : U32), n)))
 
-def viz.tiles.heat.rows(fuel: Nat, f: File, +n: U32, +per: U32, +first: U32, +s: U32, +thrs: List<&2, D.Big>, +ramp: List<&2, String>, +table: Map<&2, D.Big>, +pal: Map<&2, String>) -> IO(File):
+def viz.tiles.heat.rows(fuel: Nat, f: File, +n: U32, +per: U32, +first: U32, +s: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>) -> IO(File):
   # the tile's four source sides: each one's pixel-line written twenty times
   match fuel:
     case 0n:
@@ -845,7 +846,7 @@ def viz.tiles.gap(f: File, +per: U32, first: Bool) -> IO(File):
     case False{}:
       viz.writen(6n, f, viz.pre("\n", viz.runs(U32.to_nat(viz.tables.w(per)), viz.bg(), "")))
 
-def viz.tiles.rows(fuel: Nat, f: File, +n: U32, +per: U32, +first: U32, +thrs: List<&2, D.Big>, +ramp: List<&2, String>, +table: Map<&2, D.Big>, +pal: Map<&2, String>, firstrow: Bool) -> IO(File):
+def viz.tiles.rows(fuel: Nat, f: File, +n: U32, +per: U32, +first: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>, firstrow: Bool) -> IO(File):
   # the tile-rows: the gap, the border, the four heat rows, the border
   match fuel:
     case 0n:
@@ -859,7 +860,7 @@ def viz.tiles.rows(fuel: Nat, f: File, +n: U32, +per: U32, +first: U32, +thrs: L
         f4 : File <- viz.writen(2n, f3, border)
         viz.tiles.rows(q, f4, n, per, (first + per : U32), thrs, ramp, table, pal, False{})
 
-def viz.tables.frame(+folder: String, +fn: U32, +n: U32, +per: U32, +rows: U32, +thrs: List<&2, D.Big>, +ramp: List<&2, String>, +table: Map<&2, D.Big>, +pal: Map<&2, String>) -> IO(Unit):
+def viz.tables.frame(+folder: String, +fn: U32, +n: U32, +per: U32, +rows: U32, +thrs: List<&2, big.Big>, +ramp: List<&2, String>, +table: Map<&2, big.Big>, +pal: Map<&2, String>) -> IO(Unit):
   # one level's frame file: the P3 header, the margins, the tile grid
   do IO<Unit>:
     +w : U32 = viz.tables.w(per)
@@ -871,7 +872,7 @@ def viz.tables.frame(+folder: String, +fn: U32, +n: U32, +per: U32, +rows: U32, 
     f4 : File <- viz.writen(8n, f3, viz.pre("\n", viz.runs(U32.to_nat(w), viz.bg(), "")))
     File.close(f4)
 
-def viz.tables.frames(fuel: Nat, +folder: String, +rooms: List<&2, D.Room>, +g: U32, +targets: Map<&2, U32>, +pal: Map<&2, String>, +fn: U32, +table: Map<&2, D.Big>) -> IO(Unit):
+def viz.tables.frames(fuel: Nat, +folder: String, +rooms: List<&2, D.Room>, +g: U32, +targets: Map<&2, U32>, +pal: Map<&2, String>, +fn: U32, +table: Map<&2, big.Big>) -> IO(Unit):
   # the levels walked: level fn's frame drawn, the next level's tables
   # computed, the walk going on - ten frames, D(0) to D(9)
   match fuel:
@@ -879,13 +880,13 @@ def viz.tables.frames(fuel: Nat, +folder: String, +rooms: List<&2, D.Room>, +g: 
       IO.pure(Unit, Unit{})
     case 1n+q:
       do IO<Unit>:
-        +max : D.Big = viz.max.go(rooms, 0, table, D.big.of(0))
-        +thrs : List<&2, D.Big> = viz.thr(16n, max, D.Big{0, 0}, Nil{})
+        +max : big.Big = viz.max.go(rooms, 0, table, big.of(0))
+        +thrs : List<&2, big.Big> = viz.thr(16n, max, big.Big{0, 0}, Nil{})
         +ramp : List<&2, String> = viz.ramp()
         +n : U32 = viz.rooms.len(rooms, 0)
         +per : U32 = viz.per(n)
         +rows : U32 = U32.div(((n + per : U32) - 1 : U32), per)
-        IO.print("  level " ++ U32.show(fn) ++ ": the tables' farthest finite distance " ++ D.big.show(max) ++ "\n")
+        IO.print("  level " ++ U32.show(fn) ++ ": the tables' farthest finite distance " ++ big.show(max) ++ "\n")
         viz.tables.frame(folder, fn, n, per, rows, thrs, ramp, table, pal)
         viz.tables.frames(q, folder, rooms, g, targets, pal, (fn + 1 : U32), D.levels.go(1n, table, rooms, g, targets))
 
@@ -893,7 +894,7 @@ def viz.tables(+rooms: List<&2, D.Room>, +g: U32, +folder: String, +pal: Map<&2,
   # the contraction animated: one frame per level, every room a tile
   do IO<Unit>:
     +targets : Map<&2, U32> = D.targets.of(g)
-    +table : Map<&2, D.Big> = D.d0.rooms(rooms, g, 0, Map.new(&2, D.Big))
+    +table : Map<&2, big.Big> = D.d0.rooms(rooms, g, 0, Map.new(&2, big.Big))
     viz.mkdir((folder ++ "/tables"))
     IO.print("tables: every room's 4x4 distances, one frame per level\n")
     viz.tables.frames(10n, folder, rooms, g, targets, pal, 0, table)

@@ -23,6 +23,9 @@ When using Bend:
   run on the statement sample instead (`bend dNN/run.bend`, the
   statement's own number), and gate a fast, effectful subset of laws
   (d05 set the pattern: its part-2 closure law moved to the run)
+- a d*/viz.bend is checked by no gate — it shares its day's run.bend
+  API without sharing its PROOF. After touching run.bend, run each
+  touched day's viz once on a sample: its main is its own gate
 - parallelize the code whenever possible
 
 Puzzle privacy (AoC etiquette, learned the hard way on d04):
