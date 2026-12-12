@@ -9,7 +9,7 @@ AOC has proven to be a good exercise space, with different days requiring deeper
 facets of the language.
 
 The code has been created with Opencode driving GLM 5.3.
-Everything was developed and checked with **bend 2.0.40**.
+Everything was developed with **bend 2.0.40** and re-checked on **2.0.41**.
 
 ## Structure
 

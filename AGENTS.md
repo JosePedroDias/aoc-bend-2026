@@ -16,8 +16,8 @@ When using Bend:
 - keep the library's falsifiable laws in `draw/LAWS.bend`
 - run the gate of every folder you touched before committing:
   `bend d01/PROOF.bend`, `bend draw/PROOF.bend`, `bend lib/PROOF.bend`
-  (helpers.bend is checked through any day's gate; lib/big.bend
-  through its own and through every day that imports it)
+  (helpers.bend is checked through any day's gate; each lib module
+  through lib's own gate and through every day that imports it)
 - keep each gate under about a minute: a PROOF.bend that runs longer
   stops being a gate. Check a heavy end-to-end answer with the day's
   run on the statement sample instead (`bend dNN/run.bend`, the
