@@ -169,10 +169,66 @@ is the program alone:
 | `./d12/run d12/input.txt` (compiled) | 4.5 s | ~4 MB |
 | `bend d12/PROOF.bend` (the gate, 15 laws) | 22 s | ~360 MB |
 
+## The workshop, animated
+
+`viz.bend` renders the day as four animations, one PPM frame at a
+time under the input's own basename — ffmpeg reads the frames straight
+(P3 natively; mp4s pad the odd sides by one pixel, the gifs don't
+care):
+
+- **growth** — T's recursive map assembling: one frame per expansion
+  depth, every name a color (an eight-color palette, cycling), each
+  frame the whole map on one fixed canvas — the sample's 5, 25, 125
+  and 625 names a side, its last frame 1px a name. The fractal's
+  self-similarity is the show: every depth looks like the last one
+  with its cells subdivided.
+- **zero** — the statement's own warmup walked: the map deployed
+  mundanely with zero expansions, its shortest west-to-east path
+  drawn cell by cell, the entry green, the exit blue, the walked path
+  red. On the sample this is the statement's own 40 steps; on the
+  real book the warmup threads the mundane rooms the same way.
+- **once** — the same walk one expansion deep, when that floor still
+  fits the canvas at 2px a cell (the sample's 125×125 floor, 222
+  steps): here the day's whole trick is visible — the path hops room
+  to room through the middle doors, detouring up and down when a
+  room's west and east doors share no interior (the sample's book has
+  such rooms). A book whose G³ floor out-pixels the canvas skips the
+  phase.
+
+- **tables** — the contraction itself, the one part of the solution the
+  floors can never show: one frame per level (ten, D(0) through D(9)),
+  every room a tile, its 4×4 table `D(k,x)[s][t]` drawn as heat — the
+  source side the row, the target the column — scaled to the level's
+  own farthest finite distance, the seam's infinities black, the tile's
+  border the room's palette color. Level 0 shows the book's broken
+  rooms as black slots (the sample's `t`, `9` and `2` have west and
+  east doors that share no interior); level 9 is the answer's own
+  table — the frames are the computation, at the answer's full depth.
+
+Every walk checks itself as it runs: its step count must equal the
+contraction's own `part.n(k)` — the statement's 40, and 222 for the
+once-expanded sample — so the animation and the answer can't drift
+apart silently.
+
+```sh
+bend d12/viz.bend                        # the sample: growth/, zero/, once/, tables/
+bend d12/viz.bend d12/input.txt          # the real book (its own phases)
+bend d12/viz.bend -o d12/viz             # the compiled renderer
+# then (viz.bend's header holds every line):
+ffmpeg -framerate 8 -i d12/sample/zero/%04d.ppm \
+  -vf "split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 d12/sample/zero.gif
+ffmpeg -framerate 1 -i d12/sample/tables/%04d.ppm \
+  -vf "split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 d12/sample/tables.gif
+```
+
 ## Files
 
 - `run.bend` — the count, the parse, the D0 and Dijkstra machines,
   the level step, and the answers
+- `viz.bend` — the workshop animated: the growth frames, the two
+  walks' floors (BFS machines over both), the level-by-level table
+  heat maps, and the frame writers (`bend d12/viz.bend`; the frames
+  land under the input's basename, one subfolder per phase)
 - `LAWS.bend` / `PROOF.bend` — the gate: fifteen laws over the
   synthetic cross, the count's arithmetic, the doors' geometry and
   the key packing
@@ -185,4 +241,6 @@ bend d12/PROOF.bend                      # the day's gate: fifteen laws
 bend d12/run.bend                        # the statement's sample (40, 19472200)
 bend d12/run.bend d12/input.txt          # the real book
 bend d12/run.bend -o d12/run            # the compiled binary
+bend d12/viz.bend                        # the sample, animated
+./d12/viz d12/input.txt                  # the real book, animated (compiled)
 ```
