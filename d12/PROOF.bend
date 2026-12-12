@@ -18,36 +18,6 @@ def L.a_cross_expanded_zero_times_walks_8():
 
 # --- the count's own arithmetic ---
 
-def L.the_low_digits_carry_at_2_to_the_32():
-  {==}
-
-def L.the_high_digits_sum_with_the_carry():
-  {==}
-
-def L.the_compare_reads_the_high_digit_first():
-  {==}
-
-def L.the_low_digit_breaks_high_digit_ties():
-  {==}
-
-def L.an_equal_count_is_not_below():
-  {==}
-
-def L.the_seam_is_the_infinity():
-  {==}
-
-def L.a_real_distance_is_not_the_infinity():
-  {==}
-
-def L.the_seam_spells_whole():
-  {==}
-
-def L.zero_prints_zero():
-  {==}
-
-def L.a_count_past_u32_prints_whole():
-  {==}
-
 # --- the doors' own geometry ---
 
 def L.the_north_door_sits_at_its_walls_middle():

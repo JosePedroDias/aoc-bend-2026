@@ -1,0 +1,119 @@
+import Base
+import ./LAWS.bend as L
+import ./big.bend as big
+
+# ===================================================================
+# The proofs of the laws in LAWS.bend, and this folder's own gate.
+# ===================================================================
+# Each law is a closed computation: both sides normalize to the same
+# term, so reflexivity ({==}) proves it. `bend lib/PROOF.bend`
+# checks the laws and everything this folder imports - run it when
+# lib/ changes. helpers.bend stays checked through any day's gate.
+
+def L.the_carry_crosses_the_word_boundary():
+  {==}
+
+def L.the_borrow_crosses_back():
+  {==}
+
+def L.a_mid_size_sum():
+  {==}
+
+def L.the_high_words_decide_first():
+  {==}
+
+def L.the_low_words_break_the_tie():
+  {==}
+
+def L.the_le_holds_on_equals():
+  {==}
+
+def L.the_product_of_the_sixteen_bit_extremes():
+  {==}
+
+def L.the_product_crosses_the_word_boundary():
+  {==}
+
+def L.the_product_of_the_full_words():
+  {==}
+
+def L.a_mid_size_product():
+  {==}
+
+def L.the_scaled_product_is_the_full_one():
+  {==}
+
+def L.the_scaled_carry_crosses():
+  {==}
+
+def L.the_halving_is_exact():
+  {==}
+
+def L.negation_round_trips():
+  {==}
+
+def L.the_wrap_spells_negation():
+  {==}
+
+def L.a_negative_count_is_below_zero():
+  {==}
+
+def L.the_folded_sign_bit_decides():
+  {==}
+
+def L.signed_min_picks_the_negative():
+  {==}
+
+def L.signed_max_picks_the_positive():
+  {==}
+
+def L.inc_wraps_the_word():
+  {==}
+
+def L.dec_wraps_to_negation():
+  {==}
+
+def L.the_division_by_ten():
+  {==}
+
+def L.show_spells_zero():
+  {==}
+
+def L.show_spells_the_full_width():
+  {==}
+
+def L.show_spells_a_huge_product():
+  {==}
+
+def L.show_spells_a_crossing():
+  {==}
+
+def L.show_spells_a_negative():
+  {==}
+
+def L.the_signed_reading_spells_infinity_as_minus_one():
+  {==}
+
+def L.read_round_trips():
+  {==}
+
+def L.read_parses_the_sign():
+  {==}
+
+def L.the_digit_fold_carries_into_the_high_digit():
+  {==}
+
+def L.the_digit_fold_reaches_past_u32():
+  {==}
+
+def L.a_negative_word_parses_as_the_wrap():
+  {==}
+
+def L.infinity_is_its_own():
+  {==}
+
+def L.a_finite_count_is_not_infinite():
+  {==}
+
+def L.equality_is_wordwise():
+  {==}

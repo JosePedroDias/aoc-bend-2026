@@ -1,5 +1,6 @@
 import Base
 import ./run.bend as D
+import ../lib/big.bend as big
 
 # ===================================================================
 # The laws of d11: the falsifiable claims the pipeline must answer to.
@@ -25,7 +26,7 @@ def sample.program() -> String:
 # program: the parse, the gates, the arithmetic, the run.
 
 law the_sample_locates_2026_at_3545:
-  {D.part1(sample.program()) == D.Big{0, 3545} : D.Big}
+  {D.part1(sample.program()) == big.Big{0, 3545} : big.Big}
 
 # --- the statement's own arithmetic ---------------------------------------------
 #
@@ -36,10 +37,10 @@ law the_sample_locates_2026_at_3545:
 # program's order too (reversed they would answer 79).
 
 law the_statements_add_example:
-  {D.locate("acc = acc + -3", D.Big{0, 11}) == D.Big{0, 8} : D.Big}
+  {D.locate("acc = acc + -3", big.Big{0, 11}) == big.Big{0, 8} : big.Big}
 
 law the_statements_sub_example:
-  {D.locate("acc = acc + -3\nacc = 93 - acc", D.Big{0, 11}) == D.Big{0, 85} : D.Big}
+  {D.locate("acc = acc + -3\nacc = 93 - acc", big.Big{0, 11}) == big.Big{0, 85} : big.Big}
 
 # --- the statement's own gate ----------------------------------------------------
 #
@@ -50,70 +51,34 @@ law the_statements_sub_example:
 # boundary. The comparisons are strict: at equality neither holds.
 
 law the_gate_runs_at_90:
-  {D.locate("acc = acc + 10 if acc < 100", D.Big{0, 90}) == D.Big{0, 100} : D.Big}
+  {D.locate("acc = acc + 10 if acc < 100", big.Big{0, 90}) == big.Big{0, 100} : big.Big}
 
 law the_gate_stops_at_100:
-  {D.locate("acc = acc + 10 if acc < 100", D.Big{0, 100}) == D.Big{0, 100} : D.Big}
+  {D.locate("acc = acc + 10 if acc < 100", big.Big{0, 100}) == big.Big{0, 100} : big.Big}
 
 law the_greater_gate_is_strict_at_equality:
-  {D.locate("acc = acc + 1 if acc > 100", D.Big{0, 100}) == D.Big{0, 100} : D.Big}
+  {D.locate("acc = acc + 1 if acc > 100", big.Big{0, 100}) == big.Big{0, 100} : big.Big}
 
 law the_greater_gate_runs_above:
-  {D.locate("acc = acc + 1 if acc > 5", D.Big{0, 6}) == D.Big{0, 7} : D.Big}
+  {D.locate("acc = acc + 1 if acc > 5", big.Big{0, 6}) == big.Big{0, 7} : big.Big}
 
-# --- the count's own arithmetic ----------------------------------------------------
-#
-# The two digits carry at 2^32, the wrap IS the negative (two's
-# complement), negation round-trips, and the signed compare reads the
-# sign bit: -2^32 sits below +4294967295 even though the high digit
-# alone says otherwise unsigned.
-
-law the_low_digits_carry_at_2_to_the_32:
-  {D.big.add(D.Big{0, 4294967295}, D.Big{0, 1}) == D.Big{1, 0} : D.Big}
-
-law the_wrap_is_the_negative:
-  {D.big.add(D.Big{0, 0}, D.big.neg(D.Big{0, 5})) == D.Big{4294967295, 4294967291} : D.Big}
-
-law negation_round_trips:
-  {D.big.neg(D.big.neg(D.Big{12, 345})) == D.Big{12, 345} : D.Big}
-
-law a_negative_count_is_below_zero:
-  {D.big.is.lt(D.big.neg(D.Big{0, 1}), D.Big{0, 0}) == True{} : Bool}
-
-law the_signed_compare_reads_the_sign_bit:
-  {D.big.is.lt(D.Big{4294967295, 0}, D.Big{0, 4294967295}) == True{} : Bool}
-
-# --- the count's own spelling -------------------------------------------------------
-
-law a_negative_count_prints_its_minus:
-  {D.big.show(D.big.neg(D.Big{0, 3545})) == "-3545" : String}
-
-law zero_prints_zero:
-  {D.big.show(D.Big{0, 0}) == "0" : String}
+# --- a subtracting program ------------------------------------------------------------
 
 law a_subtracting_program_can_go_negative:
-  {D.big.show(D.part1("acc = acc + -4000")) == "-1974" : String}
+  {big.show(D.part1("acc = acc + -4000")) == "-1974" : String}
 
 # --- the parse's own shapes ---------------------------------------------------------
 #
-# The digit fold carries into the high digit (2^32 spelled whole) and
-# past U32's reach; a leading '-' negates; and one line of either shape
-# parses into its instruction, gate and all.
-
-law the_digit_fold_carries_into_the_high_digit:
-  {D.big.word("4294967296") == D.Big{1, 0} : D.Big}
-
-law the_digit_fold_reaches_past_u32:
-  {D.big.word("987654321098765") == D.Big{229956, 821579789} : D.Big}
-
-law a_negative_word_parses_as_the_wrap:
-  {D.big.word("-359") == D.Big{4294967295, 4294966937} : D.Big}
+# The digit fold's own arithmetic - the carry into the high word, past
+# U32's reach, and the leading '-' - is lib/big.bend's, gated there;
+# here one line of either shape parses into its instruction, gate and
+# all.
 
 law a_plain_add_parses:
-  {D.ins.of("acc = acc + -359") == D.Ins{False{}, D.Big{4294967295, 4294966937}, None{}} : D.Ins}
+  {D.ins.of("acc = acc + -359") == D.Ins{False{}, big.Big{4294967295, 4294966937}, None{}} : D.Ins}
 
 law a_gated_subtract_parses:
-  {D.ins.of("acc = 2109 - acc if acc > 1055") == D.Ins{True{}, D.Big{0, 2109}, Some{D.Cond{False{}, D.Big{0, 1055}}}} : D.Ins}
+  {D.ins.of("acc = 2109 - acc if acc > 1055") == D.Ins{True{}, big.Big{0, 2109}, Some{D.Cond{False{}, big.Big{0, 1055}}}} : D.Ins}
 
 # --- the statement's second half: the location IDs --------------------------------
 #
@@ -127,34 +92,34 @@ law a_gated_subtract_parses:
 # two consecutive IDs - the seam the two branches hand each other.
 
 law the_sample_holds_40_location_ids:
-  {D.part2(sample.program()) == D.Big{0, 40} : D.Big}
+  {D.part2(sample.program()) == big.Big{0, 40} : big.Big}
 
 law the_samples_first_location_is_412:
-  {D.locate(sample.program(), D.Big{0, 412}) == D.Big{0, 2026} : D.Big}
+  {D.locate(sample.program(), big.Big{0, 412}) == big.Big{0, 2026} : big.Big}
 
 law the_samples_last_location_is_507:
-  {D.locate(sample.program(), D.Big{0, 507}) == D.Big{0, 2026} : D.Big}
+  {D.locate(sample.program(), big.Big{0, 507}) == big.Big{0, 2026} : big.Big}
 
 law an_isolated_location_of_the_list:
-  {D.locate(sample.program(), D.Big{0, 415}) == D.Big{0, 2026} : D.Big}
+  {D.locate(sample.program(), big.Big{0, 415}) == big.Big{0, 2026} : big.Big}
 
 law the_id_below_the_list_locates_2027:
-  {D.locate(sample.program(), D.Big{0, 411}) == D.Big{0, 2027} : D.Big}
+  {D.locate(sample.program(), big.Big{0, 411}) == big.Big{0, 2027} : big.Big}
 
 law the_id_above_the_list_locates_2027:
-  {D.locate(sample.program(), D.Big{0, 508}) == D.Big{0, 2027} : D.Big}
+  {D.locate(sample.program(), big.Big{0, 508}) == big.Big{0, 2027} : big.Big}
 
 law a_reflecting_software_holds_one_location:
-  {D.part2("acc = 10 - acc") == D.Big{0, 1} : D.Big}
+  {D.part2("acc = 10 - acc") == big.Big{0, 1} : big.Big}
 
 law both_branches_of_a_gate_hold_their_own:
-  {D.locate2("acc = acc + 100 if acc < 50", D.Big{0, 51}) == D.Big{0, 2} : D.Big}
+  {D.locate2("acc = acc + 100 if acc < 50", big.Big{0, 51}) == big.Big{0, 2} : big.Big}
 
 law the_low_side_alone_holds_one:
-  {D.locate2("acc = acc + 100 if acc < 50", D.Big{0, 49}) == D.Big{0, 1} : D.Big}
+  {D.locate2("acc = acc + 100 if acc < 50", big.Big{0, 49}) == big.Big{0, 1} : big.Big}
 
 law an_unreachable_target_holds_none:
-  {D.locate2("acc = 100 - acc if acc > 50", D.Big{0, 2026}) == D.Big{0, 0} : D.Big}
+  {D.locate2("acc = 100 - acc if acc > 50", big.Big{0, 2026}) == big.Big{0, 0} : big.Big}
 
 law a_dense_run_of_two:
-  {D.locate2("acc = acc + -1 if acc > 49", D.Big{0, 49}) == D.Big{0, 2} : D.Big}
+  {D.locate2("acc = acc + -1 if acc > 49", big.Big{0, 49}) == big.Big{0, 2} : big.Big}

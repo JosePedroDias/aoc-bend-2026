@@ -1,0 +1,146 @@
+import Base
+import ./big.bend as big
+
+# ===================================================================
+# The laws of Big: the falsifiable claims its arithmetic must
+# answer to. `bend lib/PROOF.bend` is this folder's gate.
+# ===================================================================
+# Every claim is a closed computation over literal limbs, so both
+# sides normalize and reflexivity proves each one. The carry and
+# schoolbook claims port from d08, the signed and wrap claims from
+# d11, the infinity and spelling claims from d12; the scaled
+# product, the signed min/max and the parse round trips are new with
+# the unified surface.
+
+# The carry crosses the word boundary; the borrow crosses back.
+law the_carry_crosses_the_word_boundary:
+  {big.add(big.Big{0, 4294967295}, big.of(1)) == big.Big{1, 0} : big.Big}
+
+law the_borrow_crosses_back:
+  {big.sub(big.Big{1, 0}, big.of(1)) == big.Big{0, 4294967295} : big.Big}
+
+law a_mid_size_sum:
+  {big.add(big.Big{2, 7}, big.Big{1, 5}) == big.Big{3, 12} : big.Big}
+
+# The high words decide first; the low words break the tie; le holds
+# on equals.
+law the_high_words_decide_first:
+  {big.is.lt(big.Big{1, 0}, big.Big{0, 4294967295}) == False{} : Bool}
+
+law the_low_words_break_the_tie:
+  {big.is.lt(big.Big{1, 4}, big.Big{1, 5}) == True{} : Bool}
+
+law the_le_holds_on_equals:
+  {big.is.le(big.Big{7, 9}, big.Big{7, 9}) == True{} : Bool}
+
+# The schoolbook: 65535*65535 stays inside a U32, 65537*65537
+# crosses the word boundary, the extremes' product is 2^64 - 2^33 + 1.
+law the_product_of_the_sixteen_bit_extremes:
+  {big.mul(65535, 65535) == big.Big{0, 4294836225} : big.Big}
+
+law the_product_crosses_the_word_boundary:
+  {big.mul(65537, 65537) == big.Big{1, 131073} : big.Big}
+
+law the_product_of_the_full_words:
+  {big.mul(4294967295, 4294967295) == big.Big{4294967294, 1} : big.Big}
+
+law a_mid_size_product:
+  {big.mul(123456, 654321) == big.Big{18, 3470442048} : big.Big}
+
+# Scaling one word of a Big is the same product, carry included.
+law the_scaled_product_is_the_full_one:
+  {big.mul.u32(big.of(123456), 654321) == big.mul(123456, 654321) : big.Big}
+
+law the_scaled_carry_crosses:
+  {big.mul.u32(big.Big{1, 0}, 2) == big.Big{2, 0} : big.Big}
+
+# (2^32 + 2)/2 = 2^31 + 1: the halving brings the high word's last
+# bit down.
+law the_halving_is_exact:
+  {big.halve(big.Big{1, 2}) == big.Big{0, 2147483649} : big.Big}
+
+# Two's complement: negation round-trips, and the wrap spells it -
+# -5 is 2^64 - 5.
+law negation_round_trips:
+  {big.neg(big.neg(big.Big{12, 345})) == big.Big{12, 345} : big.Big}
+
+law the_wrap_spells_negation:
+  {big.add(big.of(0), big.neg(big.of(5))) == big.Big{4294967295, 4294967291} : big.Big}
+
+# Signed comparison: a negative count sits below zero, and the folded
+# sign bit decides when the raw words mislead.
+law a_negative_count_is_below_zero:
+  {big.is.slt(big.neg(big.of(1)), big.Big{0, 0}) == True{} : Bool}
+
+law the_folded_sign_bit_decides:
+  {big.is.slt(big.Big{4294967295, 0}, big.Big{0, 4294967295}) == True{} : Bool}
+
+# The signed clamps pick their side.
+law signed_min_picks_the_negative:
+  {big.min(big.of(3), big.neg(big.of(1))) == big.neg(big.of(1)) : big.Big}
+
+law signed_max_picks_the_positive:
+  {big.max(big.of(3), big.neg(big.of(1))) == big.of(3) : big.Big}
+
+# Inc and dec wrap exactly as two's complement does.
+law inc_wraps_the_word:
+  {big.inc(big.of(4294967295)) == big.Big{1, 0} : big.Big}
+
+law dec_wraps_to_negation:
+  {big.dec(big.of(0)) == big.neg(big.of(1)) : big.Big}
+
+# The long division: 1234 splits as 123 with remainder 4.
+law the_division_by_ten:
+  {big.ten(big.of(1234)) == (big.of(123), 4) : big.Big & U32}
+
+# The spelling: zero, the full width, a product past a U32, and a
+# negative one. show.plain reads the words unsigned; show is sign
+# aware - and the infinity sentinel is the all-ones word, which the
+# signed reading spells "-1": either way it is a distance no real
+# path answers.
+law show_spells_zero:
+  {big.show(big.of(0)) == "0" : String}
+
+law show_spells_the_full_width:
+  {big.show.plain(big.inf()) == "18446744073709551615" : String}
+
+law show_spells_a_huge_product:
+  {big.show(big.mul(1000000, 100000000)) == "100000000000000" : String}
+
+law show_spells_a_crossing:
+  {big.show(big.Big{1, 0}) == "4294967296" : String}
+
+law show_spells_a_negative:
+  {big.show(big.neg(big.of(5))) == "-5" : String}
+
+law the_signed_reading_spells_infinity_as_minus_one:
+  {big.show(big.inf()) == "-1" : String}
+
+# The parse round trips: read is show's inverse, and the digit fold
+# carries into the high word, past U32's reach, and around the wrap
+# when the sign leads.
+law read_round_trips:
+  {big.read("1234") == big.of(1234) : big.Big}
+
+law read_parses_the_sign:
+  {big.read("-5") == big.neg(big.of(5)) : big.Big}
+
+law the_digit_fold_carries_into_the_high_digit:
+  {big.read("4294967296") == big.Big{1, 0} : big.Big}
+
+law the_digit_fold_reaches_past_u32:
+  {big.read("987654321098765") == big.Big{229956, 821579789} : big.Big}
+
+law a_negative_word_parses_as_the_wrap:
+  {big.read("-359") == big.Big{4294967295, 4294966937} : big.Big}
+
+# Infinity: its own value, unreachable by a real count.
+law infinity_is_its_own:
+  {big.is.inf(big.inf()) == True{} : Bool}
+
+law a_finite_count_is_not_infinite:
+  {big.is.inf(big.of(26)) == False{} : Bool}
+
+# Equality is wordwise, after the arithmetic lands.
+law equality_is_wordwise:
+  {big.is.eq(big.add(big.of(2), big.of(3)), big.of(5)) == True{} : Bool}

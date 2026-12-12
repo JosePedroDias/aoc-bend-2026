@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/big.bend as big
 
 # https://adventofcode.com/2026/day/11
 #
@@ -23,210 +24,24 @@ import ../helpers.bend as H
 # so it rides in Big too.
 #
 # The catch is the width: the software's constants reach past 2^46 and
-# run negative, and Bend's Base holds no signed 64-bit type - only Nat,
-# U32 and F32. So the accumulator is a hand-built two's complement
-# count of two base-2^32 digits (the Big below), with the add, the
-# negation, the signed comparison, the decimal parse and the decimal
-# spelling all carried by hand: every arithmetic step under 2^32, the
-# wrap exactly mod 2^64.
+# run negative, and Bend's Base holds no signed 64-bit type - only
+# Nat, U32 and F32. So the accumulator is lib/big.bend's Big: a
+# hand-built two's complement count of two base-2^32 words, with the
+# add, the negation, the signed comparison, the decimal parse and the
+# decimal spelling all carried by hand there: every arithmetic step
+# under 2^32, the wrap exactly mod 2^64, gated by lib/PROOF.bend.
 #
 #   bend d11/run.bend
 #   bend d11/run.bend d11/input.txt
 #
 #   bend d11/PROOF.bend
 
-# ---- the count: two's complement 64-bit, carried by hand -------------------------
+# ---- the count: two's complement 64-bit, lib/big.bend's -+
 #
-# A Big is one signed 64-bit number as two base-2^32 digits: hi the high
-# one, lo the low one, the pair read as two's complement (the high
-# digit's top bit is the sign). Base's U32 already wraps exactly mod
-# 2^32 on +, - and *, so the low digit's arithmetic is U32's own; the
-# carry across the seam (and the borrow, and the sign for the compare)
-# is the part carried by hand, every step under 2^32.
-
-type Big is Data:
-  # a signed count past U32's reach: two's complement 64-bit, two
-  # base-2^32 digits
-  Big{hi: U32, lo: U32}
-
-def big.digit(c: Char) -> U32:
-  # one decimal digit's value ('0' is 48)
-  (Char.to_u32(c) - 48 : U32)
-
-def big.push(a: Big, d: U32) -> Big:
-  # the count times ten, plus the digit d: long multiplication in 16-bit
-  # halves so every step stays under 2^32 - the low digit's halves
-  # folded first, the middle carry joining the high digit's own
-  # multiply, the high digit wrapping exactly as two's complement 64-bit
-  # does
-  match a:
-    case Big{hi, +lo}:
-      b : U32 = U32.and(lo, 65535)
-      a2 : U32 = U32.shrn(lo, 16n)
-      +pb : U32 = ((b * 10 : U32) + d : U32)
-      pbl : U32 = U32.and(pb, 65535)
-      pc : U32 = U32.shrn(pb, 16n)
-      +mid : U32 = ((a2 * 10 : U32) + pc : U32)
-      midl : U32 = U32.and(mid, 65535)
-      carry : U32 = U32.shrn(mid, 16n)
-      hi2 : U32 = ((hi * 10 : U32) + carry : U32)
-      lo2 : U32 = ((midl * 65536 : U32) + pbl : U32)
-      Big{hi2, lo2}
-
-def big.word.go(s: String, acc: Big) -> Big:
-  # the digits folded into the count, one char per step
-  match s:
-    case SNil{}:
-      acc
-    case SCon{h, t}:
-      big.word.go(t, big.push(acc, big.digit(h)))
-
-def big.neg(a: Big) -> Big:
-  # the count negated: two's complement, the borrow from the low digit
-  # crossing into the high one (0 - value, digit by digit)
-  match a:
-    case Big{hi, +lo}:
-      borrow : U32 = Bool.to_u32(U32.is_ne(lo, 0))
-      nhi : U32 = ((0 - hi : U32) - borrow : U32)
-      nlo : U32 = (0 - lo : U32)
-      Big{nhi, nlo}
-
-def big.word.neg(neg: Bool, mag: Big) -> Big:
-  # the sign's verdict: a leading '-' negates the folded digits
-  match neg:
-    case True{}:
-      big.neg(mag)
-    case False{}:
-      mag
-
-def big.word(+s: String) -> Big:
-  # the number word spelled as a count: a leading '-' negates its
-  # digits' fold (U32.read reads no sign, so the sign is parsed here)
-  match s:
-    case SCon{'-', t}:
-      big.word.neg(True{}, big.word.go(t, Big{0, 0}))
-    case _:
-      big.word.neg(False{}, big.word.go(s, Big{0, 0}))
-
-def big.add(a: Big, b: Big) -> Big:
-  # the two counts added: the low digits summed in U32's own wrap, the
-  # carry read off the wrapped sum - it sits below its own addend
-  # exactly when the sum crossed 2^32 - the high digits summed with it
-  match a b:
-    case Big{hi1, +lo1}, Big{+hi2, +lo2}:
-      +lo : U32 = (lo1 + lo2 : U32)
-      carry : U32 = Bool.to_u32(U32.is_lt(lo, lo1))
-      Big{((hi1 + hi2 : U32) + carry : U32), lo}
-
-def big.is.lt(a: Big, b: Big) -> Bool:
-  # the counts compared, a < b, signed: the sign bits folded away (xor
-  # 2^31) so the high digits compare unsigned, the low digits breaking
-  # ties - a negative count's folded high digit sits below every
-  # non-negative one's
-  match a b:
-    case Big{hi1, lo1}, Big{hi2, lo2}:
-      +s1 : U32 = U32.xor(hi1, 2147483648)
-      +s2 : U32 = U32.xor(hi2, 2147483648)
-      Bool.or(U32.is_lt(s1, s2),
-        Bool.and(U32.is_eq(s1, s2), U32.is_lt(lo1, lo2)))
-
-def big.is.gt(a: Big, b: Big) -> Bool:
-  # the counts compared, a > b: the same comparison, the other way
-  # around
-  big.is.lt(b, a)
-
-def big.is.neg(a: Big) -> Bool:
-  # the sign verdict: the high digit's own top bit, set for a negative
-  # count
-  match a:
-    case Big{hi, _}:
-      U32.is_ne(U32.and(hi, 2147483648), 0)
-
-def big.is.zero(a: Big) -> Bool:
-  # the zero verdict: both digits zero - two's complement spells zero
-  # exactly one way
-  match a:
-    case Big{hi, lo}:
-      Bool.and(U32.is_zero(hi), U32.is_zero(lo))
-
-def big.ten(a: Big) -> Big & U32:
-  # the count divided by ten, the remainder beside it: long division
-  # over its 16-bit halves, every step under 2^32 (the same walk d10's
-  # Big spells over four digits); each half feeds a div and a mod, so
-  # the pattern binders are +
-  match a:
-    case Big{+hi, +lo}:
-      +d3 : U32 = U32.shrn(hi, 16n)
-      +d2 : U32 = U32.and(hi, 65535)
-      +d1 : U32 = U32.shrn(lo, 16n)
-      +d0 : U32 = U32.and(lo, 65535)
-      q3 : U32 = U32.div(d3, 10)
-      r3 : U32 = U32.mod(d3, 10)
-      +c2 : U32 = ((r3 * 65536 : U32) + d2 : U32)
-      q2 : U32 = U32.div(c2, 10)
-      r2 : U32 = U32.mod(c2, 10)
-      +c1 : U32 = ((r2 * 65536 : U32) + d1 : U32)
-      q1 : U32 = U32.div(c1, 10)
-      r1 : U32 = U32.mod(c1, 10)
-      +c0 : U32 = ((r1 * 65536 : U32) + d0 : U32)
-      q0 : U32 = U32.div(c0, 10)
-      r0 : U32 = U32.mod(c0, 10)
-      (Big{((q3 * 65536 : U32) + q2 : U32), ((q1 * 65536 : U32) + q0 : U32)}, r0)
-
-def big.step(got: Big & U32, acc: List<&2, U32>) -> Big & List<&2, U32>:
-  # one division's answer beside the digit bag: the remainder consed
-  match got:
-    case (big2, r):
-      (big2, Con{r, acc})
-
-def big.digits(fuel: Nat, st: Big & List<&2, U32>) -> List<&2, U32>:
-  # the count divided by ten until zero, the remainders consed onto the
-  # digit bag - the last division answers the leading digit, so the bag
-  # comes out most significant first; a count of zero answers an empty
-  # bag, and 64 bits hold fewer than twenty decimal digits, so the fuel
-  # need only outlast them
-  match fuel st:
-    case 0n, (_, acc):
-      acc                              # dead: twenty divisions empty 64 bits
-    case 1n+p, (Big{0, 0}, acc):
-      acc
-    case 1n+p, (big, acc):
-      big.digits(p, big.step(big.ten(big), acc))
-
-def big.str.go(ds: List<&2, U32>, acc: String) -> String:
-  # the decimal digits, most significant first, walked onto the answer
-  # string
-  match ds:
-    case Nil{}:
-      acc
-    case Con{h, t}:
-      big.str.go(t, (acc ++ U32.show(h)))
-
-def big.show.digits(zero: Bool, a: Big) -> String:
-  # the zero verdict: zero never divides, so its bag spells the empty
-  # string - zero spells "0"
-  match zero:
-    case True{}:
-      "0"
-    case False{}:
-      big.str.go(big.digits(24n, (a, Nil{})), "")
-
-def big.show.plain(+a: Big) -> String:
-  # a non-negative count's decimal spelling
-  big.show.digits(big.is.zero(a), a)
-
-def big.show.neg(neg: Bool, a: Big) -> String:
-  # the sign's verdict: a negative count prints its minus beside its
-  # negated magnitude's digits, a non-negative one its own
-  match neg:
-    case True{}:
-      "-" ++ big.show.plain(big.neg(a))
-    case False{}:
-      big.show.plain(a)
-
-def big.show(+a: Big) -> String:
-  # the count's decimal spelling, "-" before a negative one
-  big.show.neg(big.is.neg(a), a)
+# The count is lib/big.bend's Big: one signed 64-bit number as two
+# base-2^32 words, read as two's complement - the carry across the
+# seam, the borrow and the sign carried by hand there, every step
+# under 2^32, gated by lib/PROOF.bend.
 
 # ---- the instruction: the operand's shape, the optional gate ----------------------
 #
@@ -237,28 +52,28 @@ def big.show(+a: Big) -> String:
 
 type Cond is Data:
   # one instruction's gate: the comparison's direction beside its bound
-  Cond{lt: Bool, y: Big}
+  Cond{lt: Bool, y: big.Big}
 
 type Ins is Data:
   # one instruction: the shape (False: acc + x; True: x - acc), the
   # operand, and the optional gate
-  Ins{sub: Bool, x: Big, cond: Maybe<&2, Cond>}
+  Ins{sub: Bool, x: big.Big, cond: Maybe<&2, Cond>}
 
-def ins.gate.lt(lt: Bool, acc: Big, y: Big) -> Bool:
+def ins.gate.lt(lt: Bool, acc: big.Big, y: big.Big) -> Bool:
   # the gate's comparison: lt holds `acc < y`, else `acc > y`
   match lt:
     case True{}:
-      big.is.lt(acc, y)
+      big.is.slt(acc, y)
     case False{}:
-      big.is.gt(acc, y)
+      big.is.sgt(acc, y)
 
-def ins.gate(c: Cond, acc: Big) -> Bool:
+def ins.gate(c: Cond, acc: big.Big) -> Bool:
   # the gate's verdict on the accumulator
   match c:
     case Cond{lt, y}:
       ins.gate.lt(lt, acc, y)
 
-def ins.gate.of(cond: Maybe<&2, Cond>, acc: Big) -> Bool:
+def ins.gate.of(cond: Maybe<&2, Cond>, acc: big.Big) -> Bool:
   # the optional gate's verdict: a gateless instruction always runs
   match cond:
     case Some{c}:
@@ -266,7 +81,7 @@ def ins.gate.of(cond: Maybe<&2, Cond>, acc: Big) -> Bool:
     case None{}:
       True{}
 
-def ins.step(sub: Bool, acc: Big, x: Big) -> Big:
+def ins.step(sub: Bool, acc: big.Big, x: big.Big) -> big.Big:
   # the instruction's own step: acc + x, or x - acc (the second the
   # first on the negated accumulator)
   match sub:
@@ -275,7 +90,7 @@ def ins.step(sub: Bool, acc: Big, x: Big) -> Big:
     case False{}:
       big.add(acc, x)
 
-def ins.run(gate: Bool, sub: Bool, x: Big, acc: Big) -> Big:
+def ins.run(gate: Bool, sub: Bool, x: big.Big, acc: big.Big) -> big.Big:
   # the gate's verdict beside the instruction's pieces: the step runs
   # when the gate holds, the accumulator passes through untouched when
   # it does not
@@ -285,7 +100,7 @@ def ins.run(gate: Bool, sub: Bool, x: Big, acc: Big) -> Big:
     case False{}:
       acc
 
-def ins.apply(i: Ins, +acc: Big) -> Big:
+def ins.apply(i: Ins, +acc: big.Big) -> big.Big:
   # one instruction applied to the accumulator: its gate's verdict
   # decides whether its step runs
   match i:
@@ -309,7 +124,7 @@ def ins.word(got: Maybe<&2, String>) -> String:
     case None{}:
       ""    # dead: the shape's words exist
 
-def cond.of.dir(lt: Bool, y: Big) -> Maybe<&2, Cond>:
+def cond.of.dir(lt: Bool, y: big.Big) -> Maybe<&2, Cond>:
   # the comparison word's verdict: "<" the less-than, ">" the
   # greater-than
   match lt:
@@ -318,7 +133,7 @@ def cond.of.dir(lt: Bool, y: Big) -> Maybe<&2, Cond>:
     case False{}:
       Some{Cond{False{}, y}}
 
-def cond.of.cmp(cmp: String, y: Big) -> Maybe<&2, Cond>:
+def cond.of.cmp(cmp: String, y: big.Big) -> Maybe<&2, Cond>:
   # the comparison word beside its bound's count
   cond.of.dir(String.eq(cmp, "<"), y)
 
@@ -327,7 +142,7 @@ def cond.of.y(cmp: String, y: Maybe<&2, String>) -> Maybe<&2, Cond>:
   # the gate; a missing bound never joins
   match y:
     case Some{b}:
-      cond.of.cmp(cmp, big.word(b))
+      cond.of.cmp(cmp, big.read(b))
     case None{}:
       None{}    # dead: the condition's words come in pairs
 
@@ -344,9 +159,9 @@ def ins.of.picked(is_add: Bool, cond: Maybe<&2, Cond>, ws: List<&2, String>) -> 
   # (`acc = acc + X`), a subtract from word 2 (`acc = X - acc`)
   match is_add:
     case True{}:
-      Ins{False{}, big.word(ins.word(List.get(&2, String, ws, 4n))), cond}
+      Ins{False{}, big.read(ins.word(List.get(&2, String, ws, 4n))), cond}
     case False{}:
-      Ins{True{}, big.word(ins.word(List.get(&2, String, ws, 2n))), cond}
+      Ins{True{}, big.read(ins.word(List.get(&2, String, ws, 2n))), cond}
 
 def ins.of.cond(cond: Maybe<&2, Cond>, w2: String, ws: List<&2, String>) -> Ins:
   # the gate beside the shape's word: "acc" the add, a number the
@@ -400,7 +215,7 @@ def prog.of(s: String) -> List<&2, Ins>:
 
 # ---- part 1: the software run ----------------------------------------------------
 
-def prog.run(ins: List<&2, Ins>, acc: Big) -> Big:
+def prog.run(ins: List<&2, Ins>, acc: big.Big) -> big.Big:
   # the software run from the item number: the instructions walked top
   # to bottom, one applied per step, the accumulator travelling as a
   # plain parameter - a strict chain, each instruction reading what the
@@ -411,13 +226,13 @@ def prog.run(ins: List<&2, Ins>, acc: Big) -> Big:
     case Con{h, t}:
       prog.run(t, ins.apply(h, acc))
 
-def locate(s: String, item: Big) -> Big:
+def locate(s: String, item: big.Big) -> big.Big:
   # the location the software reports for the item number
   prog.run(prog.of(s), item)
 
-def part1(s: String) -> Big:
+def part1(s: String) -> big.Big:
   # the location of the official North Pole hard copy of pi: item 2026
-  locate(s, Big{0, 2026})
+  locate(s, big.Big{0, 2026})
 
 # ---- part 2: the location IDs, backward over segments -----------------------------
 #
@@ -446,38 +261,12 @@ def part1(s: String) -> Big:
 # disjoint, so the runs never overlap and nothing is ever deduped -
 # only coalesced.
 #
-# The count rides in Big: a real software's preimage passes U32's
-# reach by orders of magnitude.
-
-def big.is.le(a: Big, b: Big) -> Bool:
-  # the counts compared, a <= b: not b < a
-  Bool.not(big.is.lt(b, a))
-
-def big.is.eq(a: Big, b: Big) -> Bool:
-  # the counts compared, a == b: both digits equal
-  match a b:
-    case Big{+hi1, +lo1}, Big{+hi2, +lo2}:
-      Bool.and(U32.is_eq(hi1, hi2), U32.is_eq(lo1, lo2))
-
-def big.min(+a: Big, +b: Big) -> Big:
-  # the smaller of the two counts
-  Bool.pick(Big, big.is.lt(a, b), a, b)
-
-def big.max(+a: Big, +b: Big) -> Big:
-  # the larger of the two counts
-  Bool.pick(Big, big.is.lt(b, a), a, b)
-
-def big.inc(a: Big) -> Big:
-  # the count one more
-  big.add(a, Big{0, 1})
-
-def big.dec(a: Big) -> Big:
-  # the count one less
-  big.add(a, big.neg(Big{0, 1}))
+# The count rides in lib/big.bend's Big: a real software's preimage
+# passes U32's reach by orders of magnitude.
 
 type Seg is Data:
   # one run of consecutive location IDs: the integers [lo, hi] whole
-  Seg{lo: Big, hi: Big}
+  Seg{lo: big.Big, hi: big.Big}
 
 def ins.gate.cond(cond: Maybe<&2, Cond>) -> Cond:
   # the instruction's gate, an ungated instruction gating everything:
@@ -488,9 +277,9 @@ def ins.gate.cond(cond: Maybe<&2, Cond>) -> Cond:
     case Some{c}:
       c
     case None{}:
-      Cond{True{}, Big{1073741824, 0}}
+      Cond{True{}, big.Big{1073741824, 0}}
 
-def seg.affine(sub: Bool, +x: Big, s: Seg) -> Seg:
+def seg.affine(sub: Bool, +x: big.Big, s: Seg) -> Seg:
   # the run under the instruction's own step, pulled back: an add shifts
   # it by -x, a sub reflects it through x (the ends swapped)
   match sub s:
@@ -499,7 +288,7 @@ def seg.affine(sub: Bool, +x: Big, s: Seg) -> Seg:
     case False{}, Seg{+lo, +hi}:
       Seg{big.add(lo, big.neg(x)), big.add(hi, big.neg(x))}
 
-def seg.maybe(lo: Big, hi: Big, ok: Bool) -> Maybe<&2, Seg>:
+def seg.maybe(lo: big.Big, hi: big.Big, ok: Bool) -> Maybe<&2, Seg>:
   # the emptiness verdict: a nonempty run kept, an empty one dropped
   match ok:
     case True{}:
@@ -507,21 +296,21 @@ def seg.maybe(lo: Big, hi: Big, ok: Bool) -> Maybe<&2, Seg>:
     case False{}:
       None{}
 
-def seg.gat.clamp.lt(y: Big, raw: Seg) -> Maybe<&2, Seg>:
+def seg.gat.clamp.lt(y: big.Big, raw: Seg) -> Maybe<&2, Seg>:
   # the gated side below (acc < y): the run's high end clamped to y - 1
   match raw:
     case Seg{+lo, +hi}:
-      +ch : Big = big.min(hi, big.dec(y))
-      seg.maybe(lo, ch, big.is.le(lo, ch))
+      +ch : big.Big = big.min(hi, big.dec(y))
+      seg.maybe(lo, ch, big.is.sle(lo, ch))
 
-def seg.gat.clamp.gt(y: Big, raw: Seg) -> Maybe<&2, Seg>:
+def seg.gat.clamp.gt(y: big.Big, raw: Seg) -> Maybe<&2, Seg>:
   # the gated side above (acc > y): the run's low end clamped to y + 1
   match raw:
     case Seg{+lo, +hi}:
-      +cl : Big = big.max(lo, big.inc(y))
-      seg.maybe(cl, hi, big.is.le(cl, hi))
+      +cl : big.Big = big.max(lo, big.inc(y))
+      seg.maybe(cl, hi, big.is.sle(cl, hi))
 
-def seg.gat.clamp(lt: Bool, y: Big, raw: Seg) -> Maybe<&2, Seg>:
+def seg.gat.clamp(lt: Bool, y: big.Big, raw: Seg) -> Maybe<&2, Seg>:
   # the gated-side piece, clamped to the gate's own side of the line
   match lt:
     case True{}:
@@ -535,25 +324,25 @@ def ins.seg.gat.got(c: Cond, raw: Seg) -> Maybe<&2, Seg>:
     case Cond{lt, y}:
       seg.gat.clamp(lt, y, raw)
 
-def ins.seg.gat(c: Cond, sub: Bool, x: Big, s: Seg) -> Maybe<&2, Seg>:
+def ins.seg.gat(c: Cond, sub: Bool, x: big.Big, s: Seg) -> Maybe<&2, Seg>:
   # one run's gated-side preimage piece: the affine pullback clamped
   ins.seg.gat.got(c, seg.affine(sub, x, s))
 
-def seg.ident.clamp.lt(y: Big, s: Seg) -> Maybe<&2, Seg>:
+def seg.ident.clamp.lt(y: big.Big, s: Seg) -> Maybe<&2, Seg>:
   # the identity side above (acc >= y): the run's low end lifted to y
   match s:
     case Seg{lo, +hi}:
-      +cl : Big = big.max(lo, y)
-      seg.maybe(cl, hi, big.is.le(cl, hi))
+      +cl : big.Big = big.max(lo, y)
+      seg.maybe(cl, hi, big.is.sle(cl, hi))
 
-def seg.ident.clamp.gt(y: Big, s: Seg) -> Maybe<&2, Seg>:
+def seg.ident.clamp.gt(y: big.Big, s: Seg) -> Maybe<&2, Seg>:
   # the identity side below (acc <= y): the run's high end dropped to y
   match s:
     case Seg{+lo, +hi}:
-      +ch : Big = big.min(hi, y)
-      seg.maybe(lo, ch, big.is.le(lo, ch))
+      +ch : big.Big = big.min(hi, y)
+      seg.maybe(lo, ch, big.is.sle(lo, ch))
 
-def seg.ident.clamp(lt: Bool, y: Big, s: Seg) -> Maybe<&2, Seg>:
+def seg.ident.clamp(lt: Bool, y: big.Big, s: Seg) -> Maybe<&2, Seg>:
   # the identity-side piece, clamped to the gate's other side
   match lt:
     case True{}:
@@ -585,7 +374,7 @@ def segs.emit.pack(gat: Maybe<&2, Seg>, ident: Maybe<&2, Seg>, gbag: List<&2, Se
     case None{}:
       segs.emit.pack.ident(ident, gbag, ibag)
 
-def segs.emit.go(+c: Cond, +sub: Bool, +x: Big, segs: List<&2, Seg>, st: List<&2, Seg> & List<&2, Seg>) -> List<&2, Seg> & List<&2, Seg>:
+def segs.emit.go(+c: Cond, +sub: Bool, +x: big.Big, segs: List<&2, Seg>, st: List<&2, Seg> & List<&2, Seg>) -> List<&2, Seg> & List<&2, Seg>:
   # the runs walked ascending, one run per step, its two pieces consed
   # onto the gated and identity bags (both come out of the cons-walk
   # unordered - the order helpers below turn them)
@@ -631,7 +420,7 @@ def segs.step.join(lt: Bool, gat: List<&2, Seg>, ident: List<&2, Seg>) -> List<&
     case False{}:
       segs.concat(ident, gat)
 
-def segs.coa.carry(hlo: Big, hhi: Big, lo: Big, hi: Big, bag: List<&2, Seg>, ok: Bool) -> Maybe<&2, Seg> & List<&2, Seg>:
+def segs.coa.carry(hlo: big.Big, hhi: big.Big, lo: big.Big, hi: big.Big, bag: List<&2, Seg>, ok: Bool) -> Maybe<&2, Seg> & List<&2, Seg>:
   # the adjacency verdict beside the pieces: h sits just past the
   # carried piece - the carried piece widens to h's end; else the
   # carried piece consed onto the bag and h carried next
@@ -678,7 +467,7 @@ def segs.step.fin(lt: Bool, sub: Bool, got: List<&2, Seg> & List<&2, Seg>) -> Li
     case (gbag, ibag):
       segs.coa.go(segs.step.join(lt, segs.emit.order(sub, gbag), segs.ident.order(ibag)), (None{}, Nil{}))
 
-def segs.step.got(c: Cond, +sub: Bool, x: Big, segs: List<&2, Seg>) -> List<&2, Seg>:
+def segs.step.got(c: Cond, +sub: Bool, x: big.Big, segs: List<&2, Seg>) -> List<&2, Seg>:
   # the gate unpacked: the two bags emitted from the runs, ordered,
   # joined and coalesced
   match c:
@@ -707,13 +496,13 @@ def prog.rev(prog: List<&2, Ins>) -> List<&2, Ins>:
   # the software's instructions, bottom to top
   List.reverse(&2, Ins, prog)
 
-def seg.wide(s: Seg) -> Big:
+def seg.wide(s: Seg) -> big.Big:
   # how many integers the run holds: hi - lo + 1
   match s:
     case Seg{lo, hi}:
-      big.add(big.add(hi, big.neg(lo)), Big{0, 1})
+      big.add(big.add(hi, big.neg(lo)), big.Big{0, 1})
 
-def segs.count(segs: List<&2, Seg>, acc: Big) -> Big:
+def segs.count(segs: List<&2, Seg>, acc: big.Big) -> big.Big:
   # the runs walked, their widths summed - how many location IDs the
   # runs hold
   match segs:
@@ -722,20 +511,20 @@ def segs.count(segs: List<&2, Seg>, acc: Big) -> Big:
     case Con{h, t}:
       segs.count(t, big.add(acc, seg.wide(h)))
 
-def locate2(s: String, +item: Big) -> Big:
+def locate2(s: String, +item: big.Big) -> big.Big:
   # how many location IDs produce the item number: the software walked
   # backward from the item, its preimage carried as runs of consecutive
   # IDs
-  segs.count(segs.walk(prog.rev(prog.of(s)), Con{Seg{item, item}, Nil{}}), Big{0, 0})
+  segs.count(segs.walk(prog.rev(prog.of(s)), Con{Seg{item, item}, Nil{}}), big.Big{0, 0})
 
-def part2(s: String) -> Big:
+def part2(s: String) -> big.Big:
   # the Elves' own count: how many location IDs produce item 2026
-  locate2(s, Big{0, 2026})
+  locate2(s, big.Big{0, 2026})
 
 def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
     +text : String <- H.read_file(H.input_path(args, "d11/sample.txt"), 100000)
-    p1 : Big = part1(text)
-    p2 : Big = part2(text)
+    p1 : big.Big = part1(text)
+    p2 : big.Big = part2(text)
     IO.print("part 1: " ++ big.show(p1) ++ "\npart 2: " ++ big.show(p2))

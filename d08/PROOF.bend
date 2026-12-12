@@ -79,36 +79,6 @@ def L.a_two_letter_seed_grows_to_its_boundary():
 
 # --- part 2 ---
 
-def L.p2_the_carry_crosses_the_word_boundary():
-  {==}
-
-def L.p2_the_borrow_crosses_back():
-  {==}
-
-def L.p2_the_high_limbs_decide_first():
-  {==}
-
-def L.p2_the_low_limbs_break_the_tie():
-  {==}
-
-def L.p2_the_le_holds_on_equals():
-  {==}
-
-def L.p2_the_product_of_the_sixteen_bit_extremes():
-  {==}
-
-def L.p2_the_product_crosses_the_word_boundary():
-  {==}
-
-def L.p2_the_product_of_the_full_words():
-  {==}
-
-def L.p2_a_mid_size_product():
-  {==}
-
-def L.p2_the_halving_is_exact():
-  {==}
-
 def L.p2_the_shift_is_ten_to_the_fourteen():
   {==}
 

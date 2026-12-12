@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/big.bend as big
 
 # https://adventofcode.com/2026/day/10
 #
@@ -295,88 +296,9 @@ def robot.at(robots: List<&2, U32>, walls: Set(), shelters: Set(), w: U32, i: Na
 # A region's fewest instructions are the sum of its robots' walks; the
 # answer is the product over the regions. A real expanse's product can
 # pass U32's reach, and Base's own Nat is unary (a count past 2^32
-# would be a Succ chain past any machine stack), so it rides in Big:
-# four base-2^16 digits, every arithmetic step under 2^32.
-
-type Big is Data:
-  # a count past U32's reach as four base-2^16 digits, each under 2^16
-  Big{d3: U32, d2: U32, d1: U32, d0: U32}
-
-def big.mul(big: Big, +n: U32) -> Big:
-  # the count times n (n under 2^16 - a region's fewest instructions
-  # are a handful of walks, each shorter than the region itself),
-  # digit by digit in base 2^16: a digit's product plus the carry
-  # below stays under 2^32, so U32 holds every step; the carry past
-  # the top digit wraps away, exactly as U32's own wrap - the answer
-  # never reaches it. n feeds four products, so +
-  match big:
-    case Big{d3, d2, d1, d0}:
-      +t0 : U32 = (d0 * n : U32)
-      q0 : U32 = U32.mod(t0, 65536)
-      c1 : U32 = U32.div(t0, 65536)
-      +t1 : U32 = ((d1 * n : U32) + c1 : U32)
-      q1 : U32 = U32.mod(t1, 65536)
-      c2 : U32 = U32.div(t1, 65536)
-      +t2 : U32 = ((d2 * n : U32) + c2 : U32)
-      q2 : U32 = U32.mod(t2, 65536)
-      c3 : U32 = U32.div(t2, 65536)
-      +t3 : U32 = ((d3 * n : U32) + c3 : U32)
-      q3 : U32 = U32.mod(t3, 65536)
-      Big{q3, q2, q1, q0}
-
-def big.ten(big: Big) -> Big & U32:
-  # the count divided by ten, the remainder beside it: long division
-  # over the base-2^16 digits, every step under 2^32; each digit feeds
-  # a div and a mod, so the pattern binders are +
-  match big:
-    case Big{+d3, +d2, +d1, +d0}:
-      q3 : U32 = U32.div(d3, 10)
-      r3 : U32 = U32.mod(d3, 10)
-      +c2 : U32 = ((r3 * 65536 : U32) + d2 : U32)
-      q2 : U32 = U32.div(c2, 10)
-      r2 : U32 = U32.mod(c2, 10)
-      +c1 : U32 = ((r2 * 65536 : U32) + d1 : U32)
-      q1 : U32 = U32.div(c1, 10)
-      r1 : U32 = U32.mod(c1, 10)
-      +c0 : U32 = ((r1 * 65536 : U32) + d0 : U32)
-      q0 : U32 = U32.div(c0, 10)
-      r0 : U32 = U32.mod(c0, 10)
-      (Big{q3, q2, q1, q0}, r0)
-
-def big.step(got: Big & U32, acc: List<&2, U32>) -> Big & List<&2, U32>:
-  # one division's answer beside the digit bag: the remainder consed
-  match got:
-    case (big2, r):
-      (big2, Con{r, acc})
-
-def big.digits(fuel: Nat, st: Big & List<&2, U32>) -> List<&2, U32>:
-  # the count divided by ten until zero, the remainders consed onto
-  # the digit bag - the last division answers the leading digit, so
-  # the bag comes out most significant first; a count of zero ends the
-  # walk, and 64 bits hold fewer than twenty decimal digits, so the
-  # fuel need only outlast the count's digits
-  match fuel st:
-    case 0n, (_, acc):
-      acc                              # dead: twenty divisions empty 64 bits
-    case 1n+p, (Big{0, 0, 0, 0}, acc):
-      acc
-    case 1n+p, (big, acc):
-      big.digits(p, big.step(big.ten(big), acc))
-
-def big.str.go(ds: List<&2, U32>, acc: String) -> String:
-  # the decimal digits, most significant first, walked onto the answer
-  # string
-  match ds:
-    case Nil{}:
-      acc
-    case Con{h, t}:
-      big.str.go(t, (acc ++ U32.show(h)))
-
-def big.show(big: Big) -> String:
-  # the count's decimal spelling: the digit bag already comes out most
-  # significant first (the last division answers the leading digit),
-  # so it walks straight onto the string
-  big.str.go(big.digits(24n, (big, Nil{})), "")
+# would be a Succ chain past any machine stack), so it rides in
+# lib/big.bend's Big, two U32 words, every arithmetic step under
+# 2^32.
 
 def robot.walk.pack(got: Set() & Set() & Set() & U32 & U32, acc: U32) -> Set() & Set() & U32:
   # one robot's answer beside the sets it rode: the distance joins the
@@ -413,7 +335,7 @@ def region.sum(lines: List<&2, String>) -> U32:
   # shelter, summed
   region.sum.got(region.build(lines))
 
-def answer.mul(acc: Big, sum: U32) -> Big:
+def answer.mul(acc: big.Big, sum: U32) -> big.Big:
   # a region's fewest instructions multiplied in; a sum of zero means
   # the region holds no robot at all (a robot's own cell is no
   # shelter, so a walked robot adds at least one - a broadcast start
@@ -423,9 +345,9 @@ def answer.mul(acc: Big, sum: U32) -> Big:
     case 0:
       acc
     case _:
-      big.mul(acc, sum)
+      big.mul.u32(acc, sum)
 
-def part1.go(regions: List<&2, List<&2, String>>, acc: Big) -> Big:
+def part1.go(regions: List<&2, List<&2, String>>, acc: big.Big) -> big.Big:
   # the region bag walked, one region's fewest instructions per step
   match regions:
     case Nil{}:
@@ -435,7 +357,7 @@ def part1.go(regions: List<&2, List<&2, String>>, acc: Big) -> Big:
 
 def part1(s: String) -> String:
   # the product of the regions' fewest instructions, in decimal
-  big.show(part1.go(regions.of(s), Big{0, 0, 0, 1}))
+  big.show(part1.go(regions.of(s), big.of(1)))
 
 # ---- the laws' faces ---------------------------------------------------------------
 
@@ -975,7 +897,7 @@ def answers(regions: List<&2, List<&2, String>>) -> List<&2, U32>:
       a as = bc.answer(h) answers(t)
       Con{a, as}
 
-def part2.fold(got: List<&2, U32>, acc: Big) -> Big:
+def part2.fold(got: List<&2, U32>, acc: big.Big) -> big.Big:
   # the answers folded into the product
   match got:
     case Nil{}:
@@ -985,7 +907,7 @@ def part2.fold(got: List<&2, U32>, acc: Big) -> Big:
 
 def part2(s: String) -> String:
   # the product of the regions' fewest broadcast instructions, in decimal
-  big.show(part2.fold(answers(regions.of(s)), Big{0, 0, 0, 1}))
+  big.show(part2.fold(answers(regions.of(s)), big.of(1)))
 
 def region.broadcast.at(s: String, i: U32) -> U32:
   # the i-th region's fewest broadcast instructions - the laws' face

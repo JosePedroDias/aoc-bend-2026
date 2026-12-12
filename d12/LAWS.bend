@@ -1,5 +1,6 @@
 import Base
 import ./run.bend as D
+import ../lib/big.bend as big
 
 # ===================================================================
 # The laws of d12: the falsifiable claims the pipeline must answer to.
@@ -42,43 +43,11 @@ def cross.schematic() -> String:
 # stops here).
 
 law a_cross_expanded_zero_times_walks_8:
-  {D.part.n(0n, cross.schematic()) == D.Big{0, 8} : D.Big}
+  {D.part.n(0n, cross.schematic()) == big.Big{0, 8} : big.Big}
 
-# --- the count's own arithmetic ----------------------------------------------------
-#
-# The two digits carry at 2^32, the high digits sum with the carry,
-# and the compare reads the high digit first, the low digit breaking
-# ties - the distances never go negative, so the raw digits compare.
-
-law the_low_digits_carry_at_2_to_the_32:
-  {D.big.add(D.Big{0, 4294967295}, D.Big{0, 1}) == D.Big{1, 0} : D.Big}
-
-law the_high_digits_sum_with_the_carry:
-  {D.big.add(D.Big{2, 7}, D.Big{1, 5}) == D.Big{3, 12} : D.Big}
-
-law the_compare_reads_the_high_digit_first:
-  {D.big.is.lt(D.Big{0, 4294967295}, D.Big{1, 0}) == True{} : Bool}
-
-law the_low_digit_breaks_high_digit_ties:
-  {D.big.is.lt(D.Big{2, 4}, D.Big{2, 5}) == True{} : Bool}
-
-law an_equal_count_is_not_below:
-  {D.big.is.lt(D.Big{2, 4}, D.Big{2, 4}) == False{} : Bool}
-
-law the_seam_is_the_infinity:
-  {D.big.is.inf(D.big.inf()) == True{} : Bool}
-
-law a_real_distance_is_not_the_infinity:
-  {D.big.is.inf(D.Big{0, 26}) == False{} : Bool}
-
-law the_seam_spells_whole:
-  {D.big.show(D.big.inf()) == "18446744073709551615" : String}
-
-law zero_prints_zero:
-  {D.big.show(D.Big{0, 0}) == "0" : String}
-
-law a_count_past_u32_prints_whole:
-  {D.big.show(D.Big{1, 0}) == "4294967296" : String}
+# The count's own arithmetic - the carry, the compare, the infinity
+# sentinel and its spelling - is lib/big.bend's, gated there by
+# lib/PROOF.bend.
 
 # --- the doors' own geometry --------------------------------------------------------
 #

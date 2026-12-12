@@ -32,6 +32,11 @@ Everything was developed and checked with **bend 2.0.40**.
   IO surface's shapes and the checker's refusals with its real messages.
   What stays local is `guide/zed_highlight.md` (Zed editor setup).
 - `helpers.bend` - common functions I'll use on multiple days.
+- `lib/` - shared modules with their own laws and gate (`bend lib/PROOF.bend`).
+  `big.bend` is a 64-bit integer as two U32 words - unsigned and signed
+  (two's complement) compares, the schoolbook mul, decimal parse and
+  spelling, an infinity sentinel - distilled from d08, d10, d11 and
+  d12, which had each hand-rolled their own.
 
 
 ## Commands

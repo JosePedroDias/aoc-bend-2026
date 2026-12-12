@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/big.bend as big
 
 # https://adventofcode.com/2026/day/12
 # Unfathomable Workshop
@@ -38,7 +39,7 @@ import ../helpers.bend as H
 # top block's own middle doors - the statement's own 40-step and
 # 19472200-step examples, and explicit walks at zero and one expansion,
 # all agree with this contraction.)
-# Distances pass U32's reach, so they ride in Big - two's complement
+# Distances pass U32's reach, so they ride in big.Big - two's complement
 # 64-bit as two base-2^32 digits (d11's count, trimmed to what this
 # day needs: add, compare, spell).
 #
@@ -52,113 +53,12 @@ import ../helpers.bend as H
 #
 #   bend d12/PROOF.bend
 
-# ---- the count: two's complement 64-bit, two base-2^32 digits ---------------------
-
-type Big is Data:
-  # a count past U32's reach: two's complement 64-bit
-  Big{hi: U32, lo: U32}
-
-def big.of(u: U32) -> Big:
-  # a U32's own value as a count
-  Big{0, u}
-
-def big.add(a: Big, b: Big) -> Big:
-  # the two counts added: the low digits summed in U32's own wrap, the
-  # carry read off the wrapped sum, the high digits summed with it
-  match a b:
-    case Big{hi1, +lo1}, Big{+hi2, +lo2}:
-      +lo : U32 = (lo1 + lo2 : U32)
-      carry : U32 = Bool.to_u32(U32.is_lt(lo, lo1))
-      Big{((hi1 + hi2 : U32) + carry : U32), lo}
-
-def big.is.lt(a: Big, b: Big) -> Bool:
-  # the counts compared, a < b: distances are non-negative, so the raw
-  # digits compare (d11 folded a sign bit only because its counts ran
-  # negative)
-  match a b:
-    case Big{+hi1, +lo1}, Big{+hi2, +lo2}:
-      Bool.or(U32.is_lt(hi1, hi2),
-        Bool.and(U32.is_eq(hi1, hi2), U32.is_lt(lo1, lo2)))
-
-def big.is.eq(a: Big, b: Big) -> Bool:
-  # the counts' equality: both digits equal
-  match a b:
-    case Big{+hi1, +lo1}, Big{+hi2, +lo2}:
-      Bool.and(U32.is_eq(hi1, hi2), U32.is_eq(lo1, lo2))
-
-def big.inf() -> Big:
-  # the unreachable distance: 2^64 - 1, a value no real path answers
-  Big{4294967295, 4294967295}
-
-def big.is.inf(a: Big) -> Bool:
-  # the infinity verdict
-  big.is.eq(a, big.inf())
-
-def big.ten(a: Big) -> Big & U32:
-  # the count divided by ten, the remainder beside it (d11's long
-  # division over 16-bit halves, every step under 2^32)
-  match a:
-    case Big{+hi, +lo}:
-      +d3 : U32 = U32.shrn(hi, 16n)
-      +d2 : U32 = U32.and(hi, 65535)
-      +d1 : U32 = U32.shrn(lo, 16n)
-      +d0 : U32 = U32.and(lo, 65535)
-      q3 : U32 = U32.div(d3, 10)
-      r3 : U32 = U32.mod(d3, 10)
-      +c2 : U32 = ((r3 * 65536 : U32) + d2 : U32)
-      q2 : U32 = U32.div(c2, 10)
-      r2 : U32 = U32.mod(c2, 10)
-      +c1 : U32 = ((r2 * 65536 : U32) + d1 : U32)
-      q1 : U32 = U32.div(c1, 10)
-      r1 : U32 = U32.mod(c1, 10)
-      +c0 : U32 = ((r1 * 65536 : U32) + d0 : U32)
-      q0 : U32 = U32.div(c0, 10)
-      r0 : U32 = U32.mod(c0, 10)
-      (Big{((q3 * 65536 : U32) + q2 : U32), ((q1 * 65536 : U32) + q0 : U32)}, r0)
-
-def big.step(got: Big & U32, acc: List<&2, U32>) -> Big & List<&2, U32>:
-  # one division's answer beside the digit bag: the remainder consed
-  match got:
-    case (big2, r):
-      (big2, Con{r, acc})
-
-def big.digits(fuel: Nat, st: Big & List<&2, U32>) -> List<&2, U32>:
-  # the count divided by ten until zero, the digits consed most
-  # significant first
-  match fuel st:
-    case 0n, (_, acc):
-      acc                              # dead: fuel outlasts 64 bits
-    case 1n+p, (Big{0, 0}, acc):
-      acc
-    case 1n+p, (big, acc):
-      big.digits(p, big.step(big.ten(big), acc))
-
-def big.str.go(ds: List<&2, U32>, acc: String) -> String:
-  # the digits, most significant first, walked onto the answer string
-  match ds:
-    case Nil{}:
-      acc
-    case Con{h, t}:
-      big.str.go(t, (acc ++ U32.show(h)))
-
-def big.show.plain(zero: Bool, a: Big) -> String:
-  # the zero verdict: zero never divides, so its bag spells the empty
-  # string - zero spells "0"
-  match zero:
-    case True{}:
-      "0"
-    case False{}:
-      big.str.go(big.digits(24n, (a, Nil{})), "")
-
-def big.is.zero(a: Big) -> Bool:
-  # the zero verdict: both digits zero
-  match a:
-    case Big{+hi, +lo}:
-      Bool.and(U32.is_zero(hi), U32.is_zero(lo))
-
-def big.show(+a: Big) -> String:
-  # a distance's decimal spelling
-  big.show.plain(big.is.zero(a), a)
+# ---- the count: lib/big.bend's big.Big, two's complement 64-bit ----------------
+#
+# The distances ride in lib/big.bend's big.Big: two U32 words read as
+# two's complement, gated by lib/PROOF.bend. The distances never go
+# negative, so the raw words compare, and the all-ones word is the
+# unreachable distance.
 
 # ---- the shared kit ---------------------------------------------------------------
 
@@ -168,19 +68,19 @@ def set.has.got(got: Set() & Bool) -> Bool:
     case (s, has):
       has
 
-def D.get.of(got: Map<&2, Big> & Big) -> Big:
+def D.get.of(got: Map<&2, big.Big> & big.Big) -> big.Big:
   # the lookup's answer beside the table
   match got:
     case (m2, v):
       v
 
-def D.get(m: Map<&2, Big>, key: String) -> Big:
+def D.get(m: Map<&2, big.Big>, key: String) -> big.Big:
   # the distance table's answer at a key, infinity when no path exists
-  D.get.of(Map.get(Big, big.inf(), m, key))
+  D.get.of(Map.get(big.Big, big.inf(), m, key))
 
-def D.put(m: Map<&2, Big>, key: String, v: Big) -> Map<&2, Big>:
+def D.put(m: Map<&2, big.Big>, key: String, v: big.Big) -> Map<&2, big.Big>:
   # the distance table beside one entry more
-  Map.set(&2, Big, m, key, v)
+  Map.set(&2, big.Big, m, key, v)
 
 def D.key(name: U32, s: U32, t: U32) -> String:
   # the table's key: one name's one side-to-side slot, in decimal
@@ -569,7 +469,7 @@ def d0.bfs(fuel: Nat, st: BSt) -> Map<&2, U32>:
     case 1n+p, _:
       d0.bfs(p, d0.step(st))
 
-def d0.entry(got: Map<&2, U32> & U32, i: U32, s: U32, t: U32, d0: Map<&2, Big>) -> Map<&2, Big>:
+def d0.entry(got: Map<&2, U32> & U32, i: U32, s: U32, t: U32, d0: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # one hit beside the table: a finite hit seated at (i, s, t), the
   # sentinel passed by
   match got:
@@ -578,7 +478,7 @@ def d0.entry(got: Map<&2, U32> & U32, i: U32, s: U32, t: U32, d0: Map<&2, Big>) 
     case (_, v):
       D.put(d0, D.key(i, s, t), big.of(v))
 
-def d0.entries(sides: List<&2, U32>, g: U32, +i: U32, +s: U32, +hits: Map<&2, U32>, +d0: Map<&2, Big>) -> Map<&2, Big>:
+def d0.entries(sides: List<&2, U32>, g: U32, +i: U32, +s: U32, +hits: Map<&2, U32>, +d0: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # the hits walked: each side's entry seated (the side list is the
   # shrinking argument)
   match sides:
@@ -587,7 +487,7 @@ def d0.entries(sides: List<&2, U32>, g: U32, +i: U32, +s: U32, +hits: Map<&2, U3
     case Con{+t, ts}:
       d0.entries(ts, g, i, s, hits, d0.entry(Map.get(U32, 4294967295, hits, U32.show(t)), i, s, t, d0))
 
-def d0.side(opens: Set(), +g: U32, i: U32, +s: U32, d0: Map<&2, Big>) -> Map<&2, Big>:
+def d0.side(opens: Set(), +g: U32, i: U32, +s: U32, d0: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # one room's one source side: the BFS from side s's opening, its
   # hits seated as the (s, .) row (the source cell is the first
   # frontier, already seen, its own hit pre-seated at zero)
@@ -597,7 +497,7 @@ def d0.side(opens: Set(), +g: U32, i: U32, +s: U32, d0: Map<&2, Big>) -> Map<&2,
     Map.set(&2, U32, Map.new(&2, U32), U32.show(s), 0), BmExpand{}})
   d0.entries(sides4(), g, i, s, hits, d0)
 
-def d0.sides(fuel: Nat, +s: U32, +opens: Set(), +g: U32, +i: U32, +d0: Map<&2, Big>) -> Map<&2, Big>:
+def d0.sides(fuel: Nat, +s: U32, +opens: Set(), +g: U32, +i: U32, +d0: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # the four source sides walked
   match fuel:
     case 0n:
@@ -605,13 +505,13 @@ def d0.sides(fuel: Nat, +s: U32, +opens: Set(), +g: U32, +i: U32, +d0: Map<&2, B
     case 1n+p:
       d0.sides(p, (s + 1 : U32), opens, g, i, d0.side(opens, g, i, s, d0))
 
-def d0.room(room: Room, g: U32, i: U32, d0: Map<&2, Big>) -> Map<&2, Big>:
+def d0.room(room: Room, g: U32, i: U32, d0: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # one room's four rows seated
   match room:
     case Room{subs, opens}:
       d0.sides(4n, 0, opens, g, i, d0)
 
-def d0.rooms(rooms: List<&2, Room>, +g: U32, +i: U32, +d0: Map<&2, Big>) -> Map<&2, Big>:
+def d0.rooms(rooms: List<&2, Room>, +g: U32, +i: U32, +d0: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # the rooms walked, each one's sixteen entries seated
   match rooms:
     case Nil{}:
@@ -623,12 +523,12 @@ def d0.rooms(rooms: List<&2, Room>, +g: U32, +i: U32, +d0: Map<&2, Big>) -> Map<
 
 type Edge is Data:
   # one arrangement edge: the node it lands on, beside its weight
-  Ed{to: U32, w: Big}
+  Ed{to: U32, w: big.Big}
 
 type Heap is Data:
   # a pairing heap of (distance, node) entries
   HEmpty{}
-  HNode{k: Big, v: U32, kids: List<&2, Heap>}
+  HNode{k: big.Big, v: U32, kids: List<&2, Heap>}
 
 def hp.winner(a_first: Bool, a: Heap, b: Heap) -> Heap:
   # the merge's verdict: the smaller key keeps the node, the loser
@@ -658,7 +558,7 @@ def hp.merge(a: Heap, b: Heap) -> Heap:
     case HNode{+k1, _, _}, HNode{+k2, _, _}:
       hp.winner(big.is.lt(k1, k2), a, b)
 
-def hp.insert(h: Heap, k: Big, v: U32) -> Heap:
+def hp.insert(h: Heap, k: big.Big, v: U32) -> Heap:
   # one entry pushed: the merge of the heap and the singleton
   hp.merge(h, HNode{k, v, Nil{}})
 
@@ -679,14 +579,14 @@ def targets.of(+g: U32) -> Map<&2, U32>:
   targets.set.one(targets.set.one(targets.set.one(
     targets.set.one(Map.new(&2, U32), g, 3), g, 2), g, 1), g, 0)
 
-def dij.record(got: Map<&2, U32> & U32, d: Big, found: Map<&2, Big>) -> Map<&2, Big>:
+def dij.record(got: Map<&2, U32> & U32, d: big.Big, found: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # the target lookup's answer: a real slot seated with the distance,
   # the sentinel passed by
   match got:
     case (targets2, 4294967295):
       found
     case (targets2, slot):
-      Map.set(&2, Big, found, U32.show(slot), d)
+      Map.set(&2, big.Big, found, U32.show(slot), d)
 
 def edges.of(got: Map<&2, List<&2, Edge>> & List<&2, Edge>) -> List<&2, Edge>:
   # the lookup's answer beside the adjacency
@@ -702,15 +602,15 @@ type DPhase is Data:
   # the Dijkstra machine's steps: every verdict rides in the state so
   # the branches are patterns, not computed scrutinees
   DmPop{}
-  DmStale{node: U32, d: Big, stale: Bool}
-  DmEdges{edges: List<&2, Edge>, node: U32, d: Big}
-  DmRelax{edges: List<&2, Edge>, node: U32, d: Big, to: U32, nd: Big, better: Bool}
+  DmStale{node: U32, d: big.Big, stale: Bool}
+  DmEdges{edges: List<&2, Edge>, node: U32, d: big.Big}
+  DmRelax{edges: List<&2, Edge>, node: U32, d: big.Big, to: U32, nd: big.Big, better: Bool}
   DmDone{}
 
 type DSt is Data:
   # the machine's whole state: the tables beside the phase
-  DSt{adj: Map<&2, List<&2, Edge>>, targets: Map<&2, U32>, dist: Map<&2, Big>,
-    done: Set(), heap: Heap, found: Map<&2, Big>, phase: DPhase}
+  DSt{adj: Map<&2, List<&2, Edge>>, targets: Map<&2, U32>, dist: Map<&2, big.Big>,
+    done: Set(), heap: Heap, found: Map<&2, big.Big>, phase: DPhase}
 
 def dij.step(st: DSt) -> DSt:
   # one unit of Dijkstra work: a pop, a staleness check, a target hit,
@@ -737,7 +637,7 @@ def dij.step(st: DSt) -> DSt:
             case Nil{}:
               DSt{adj, targets, dist, done, heap, found, DmPop{}}
             case Con{Ed{+to, w}, t}:
-              +nd : Big = big.add(d, w)
+              +nd : big.Big = big.add(d, w)
               DSt{adj, targets, dist, done, heap, found,
                 DmRelax{t, node, d, to, nd, big.is.lt(nd, D.get(dist, U32.show(to)))}}
         case _, DmRelax{edges, node, d, +to, +nd, True{}}:
@@ -746,13 +646,13 @@ def dij.step(st: DSt) -> DSt:
         case _, DmRelax{edges, node, d, to, nd, False{}}:
           DSt{adj, targets, dist, done, heap, found, DmEdges{edges, node, d}}
 
-def dij.found(st: DSt) -> Map<&2, Big>:
+def dij.found(st: DSt) -> Map<&2, big.Big>:
   # the machine's answer: the found table
   match st:
     case DSt{a, t, di, dn, h, found, ph}:
       found
 
-def dij.go(fuel: Nat, st: DSt) -> Map<&2, Big>:
+def dij.go(fuel: Nat, st: DSt) -> Map<&2, big.Big>:
   # the machine run until its work is done or its fuel runs out - the
   # done phase stops the walk, so the fuel is a wide-open safety bound
   match fuel st:
@@ -763,17 +663,17 @@ def dij.go(fuel: Nat, st: DSt) -> Map<&2, Big>:
     case 1n+p, _:
       dij.go(p, dij.step(st))
 
-def dij.of(adj: Map<&2, List<&2, Edge>>, g: U32, targets: Map<&2, U32>, +s: U32) -> Map<&2, Big>:
+def dij.of(adj: Map<&2, List<&2, Edge>>, g: U32, targets: Map<&2, U32>, +s: U32) -> Map<&2, big.Big>:
   # one arrangement's Dijkstra from side s's portal: the found table
   # answers the four slots' distances
   +node : U32 = ((portal.cell(g, s) * 4 : U32) + s : U32)
-  dist : Map<&2, Big> = D.put(Map.new(&2, Big), U32.show(node), Big{0, 0})
-  dij.go(60000n, DSt{adj, targets, dist, Set.new(), hp.insert(HEmpty{}, Big{0, 0}, node),
-    Map.new(&2, Big), DmPop{}})
+  dist : Map<&2, big.Big> = D.put(Map.new(&2, big.Big), U32.show(node), big.Big{0, 0})
+  dij.go(60000n, DSt{adj, targets, dist, Set.new(), hp.insert(HEmpty{}, big.Big{0, 0}, node),
+    Map.new(&2, big.Big), DmPop{}})
 
 # ---- one level's table: the arrangement built, four Dijkstras run ------------------
 
-def edges.one.if(w: Big, cell: U32, t: U32, acc: List<&2, Edge>, blocked: Bool) -> List<&2, Edge>:
+def edges.one.if(w: big.Big, cell: U32, t: U32, acc: List<&2, Edge>, blocked: Bool) -> List<&2, Edge>:
   # the infinity verdict: a finite weight consed, infinity passed by
   match blocked:
     case True{}:
@@ -781,12 +681,12 @@ def edges.one.if(w: Big, cell: U32, t: U32, acc: List<&2, Edge>, blocked: Bool) 
     case False{}:
       Con{Ed{((cell * 4 : U32) + t : U32), w}, acc}
 
-def edges.one(dprev: Map<&2, Big>, sub: U32, cell: U32, s: U32, +t: U32, acc: List<&2, Edge>) -> List<&2, Edge>:
+def edges.one(dprev: Map<&2, big.Big>, sub: U32, cell: U32, s: U32, +t: U32, acc: List<&2, Edge>) -> List<&2, Edge>:
   # one in-block edge: the sub-room's own (s, t) distance
-  +w : Big = D.get(dprev, D.key(sub, s, t))
+  +w : big.Big = D.get(dprev, D.key(sub, s, t))
   edges.one.if(w, cell, t, acc, big.is.inf(w))
 
-def edges.skip.if(dprev: Map<&2, Big>, sub: U32, cell: U32, s: U32, t: U32, acc: List<&2, Edge>, same: Bool) -> List<&2, Edge>:
+def edges.skip.if(dprev: Map<&2, big.Big>, sub: U32, cell: U32, s: U32, t: U32, acc: List<&2, Edge>, same: Bool) -> List<&2, Edge>:
   # the same-side verdict: a self edge skipped, the other sides kept
   match same:
     case True{}:
@@ -794,7 +694,7 @@ def edges.skip.if(dprev: Map<&2, Big>, sub: U32, cell: U32, s: U32, t: U32, acc:
     case False{}:
       edges.one(dprev, sub, cell, s, t, acc)
 
-def edges.skip(dprev: Map<&2, Big>, sub: U32, cell: U32, +s: U32, +t: U32, acc: List<&2, Edge>) -> List<&2, Edge>:
+def edges.skip(dprev: Map<&2, big.Big>, sub: U32, cell: U32, +s: U32, +t: U32, acc: List<&2, Edge>) -> List<&2, Edge>:
   # one in-block edge, its same-side skip decided
   edges.skip.if(dprev, sub, cell, s, t, acc, U32.is_eq(s, t))
 
@@ -818,7 +718,7 @@ def cross.any(acc: List<&2, Edge>, +cell: U32, +g: U32, s: U32) -> List<&2, Edge
       cross.pick(acc, U32.is_gt(U32.mod(cell, g), 0),
         Ed{(((cell - 1 : U32) * 4 : U32) + 1 : U32), big.of(1)})
 
-def node.edges(+dprev: Map<&2, Big>, +sub: U32, +cell: U32, +g: U32, +s: U32) -> List<&2, Edge>:
+def node.edges(+dprev: Map<&2, big.Big>, +sub: U32, +cell: U32, +g: U32, +s: U32) -> List<&2, Edge>:
   # one node's out-edges: up to three in-block ones plus its crossing
   e0 : List<&2, Edge> = edges.skip(dprev, sub, cell, s, 0, Nil{})
   e1 : List<&2, Edge> = edges.skip(dprev, sub, cell, s, 1, e0)
@@ -826,14 +726,14 @@ def node.edges(+dprev: Map<&2, Big>, +sub: U32, +cell: U32, +g: U32, +s: U32) ->
   e3 : List<&2, Edge> = edges.skip(dprev, sub, cell, s, 3, e2)
   cross.any(e3, cell, g, s)
 
-def adj.cell(+dprev: Map<&2, Big>, +sub: U32, +cell: U32, +g: U32, adj: Map<&2, List<&2, Edge>>) -> Map<&2, List<&2, Edge>>:
+def adj.cell(+dprev: Map<&2, big.Big>, +sub: U32, +cell: U32, +g: U32, adj: Map<&2, List<&2, Edge>>) -> Map<&2, List<&2, Edge>>:
   # one cell's four nodes' edge lists seated
   a1 : Map<&2, List<&2, Edge>> = Map.set(&2, List<&2, Edge>, adj, U32.show(((cell * 4 : U32) + 0 : U32)), node.edges(dprev, sub, cell, g, 0))
   a2 : Map<&2, List<&2, Edge>> = Map.set(&2, List<&2, Edge>, a1, U32.show(((cell * 4 : U32) + 1 : U32)), node.edges(dprev, sub, cell, g, 1))
   a3 : Map<&2, List<&2, Edge>> = Map.set(&2, List<&2, Edge>, a2, U32.show(((cell * 4 : U32) + 2 : U32)), node.edges(dprev, sub, cell, g, 2))
   Map.set(&2, List<&2, Edge>, a3, U32.show(((cell * 4 : U32) + 3 : U32)), node.edges(dprev, sub, cell, g, 3))
 
-def adj.build(subs: List<&2, U32>, +dprev: Map<&2, Big>, +g: U32, +cell: U32, adj: Map<&2, List<&2, Edge>>) -> Map<&2, List<&2, Edge>>:
+def adj.build(subs: List<&2, U32>, +dprev: Map<&2, big.Big>, +g: U32, +cell: U32, adj: Map<&2, List<&2, Edge>>) -> Map<&2, List<&2, Edge>>:
   # the arrangement's adjacency: each cell's four nodes' lists
   match subs:
     case Nil{}:
@@ -841,7 +741,7 @@ def adj.build(subs: List<&2, U32>, +dprev: Map<&2, Big>, +g: U32, +cell: U32, ad
     case Con{sub, t}:
       adj.build(t, dprev, g, (cell + 1 : U32), adj.cell(dprev, sub, cell, g, adj))
 
-def lvl.entry.if(v: Big, xi: U32, s: U32, t: U32, dcur: Map<&2, Big>, blocked: Bool) -> Map<&2, Big>:
+def lvl.entry.if(v: big.Big, xi: U32, s: U32, t: U32, dcur: Map<&2, big.Big>, blocked: Bool) -> Map<&2, big.Big>:
   # the infinity verdict: a finite found distance seated, infinity
   # passed by
   match blocked:
@@ -850,11 +750,11 @@ def lvl.entry.if(v: Big, xi: U32, s: U32, t: U32, dcur: Map<&2, Big>, blocked: B
     case False{}:
       D.put(dcur, D.key(xi, s, t), v)
 
-def lvl.entry(+v: Big, xi: U32, s: U32, t: U32, dcur: Map<&2, Big>) -> Map<&2, Big>:
+def lvl.entry(+v: big.Big, xi: U32, s: U32, t: U32, dcur: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # one found distance beside its slot: finite ones seated
   lvl.entry.if(v, xi, s, t, dcur, big.is.inf(v))
 
-def lvl.entries(sides: List<&2, U32>, +found: Map<&2, Big>, +xi: U32, +s: U32, +dcur: Map<&2, Big>) -> Map<&2, Big>:
+def lvl.entries(sides: List<&2, U32>, +found: Map<&2, big.Big>, +xi: U32, +s: U32, +dcur: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # the found table's four slots walked, each one's distance seated (the
   # side list is the shrinking argument)
   match sides:
@@ -863,11 +763,11 @@ def lvl.entries(sides: List<&2, U32>, +found: Map<&2, Big>, +xi: U32, +s: U32, +
     case Con{+t, ts}:
       lvl.entries(ts, found, xi, s, lvl.entry(D.get(found, U32.show(t)), xi, s, t, dcur))
 
-def lvl.row(adj: Map<&2, List<&2, Edge>>, g: U32, targets: Map<&2, U32>, xi: U32, +s: U32, dcur: Map<&2, Big>) -> Map<&2, Big>:
+def lvl.row(adj: Map<&2, List<&2, Edge>>, g: U32, targets: Map<&2, U32>, xi: U32, +s: U32, dcur: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # one source side's Dijkstra run and its four entries seated
   lvl.entries(sides4(), dij.of(adj, g, targets, s), xi, s, dcur)
 
-def lvl.rows(fuel: Nat, +s: U32, +adj: Map<&2, List<&2, Edge>>, +g: U32, +targets: Map<&2, U32>, +xi: U32, +dcur: Map<&2, Big>) -> Map<&2, Big>:
+def lvl.rows(fuel: Nat, +s: U32, +adj: Map<&2, List<&2, Edge>>, +g: U32, +targets: Map<&2, U32>, +xi: U32, +dcur: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # the four source sides walked
   match fuel:
     case 0n:
@@ -875,14 +775,14 @@ def lvl.rows(fuel: Nat, +s: U32, +adj: Map<&2, List<&2, Edge>>, +g: U32, +target
     case 1n+p:
       lvl.rows(p, (s + 1 : U32), adj, g, targets, xi, lvl.row(adj, g, targets, xi, s, dcur))
 
-def lvl.name(room: Room, xi: U32, dprev: Map<&2, Big>, +g: U32, +targets: Map<&2, U32>, dcur: Map<&2, Big>) -> Map<&2, Big>:
+def lvl.name(room: Room, xi: U32, dprev: Map<&2, big.Big>, +g: U32, +targets: Map<&2, U32>, dcur: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # one room's arrangement: its adjacency built, four Dijkstras run,
   # sixteen entries seated
   match room:
     case Room{subs, opens}:
       lvl.rows(4n, 0, adj.build(subs, dprev, g, 0, Map.new(&2, List<&2, Edge>)), g, targets, xi, dcur)
 
-def lvl.go(rooms: List<&2, Room>, +dprev: Map<&2, Big>, +g: U32, +targets: Map<&2, U32>, +i: U32, dcur: Map<&2, Big>) -> Map<&2, Big>:
+def lvl.go(rooms: List<&2, Room>, +dprev: Map<&2, big.Big>, +g: U32, +targets: Map<&2, U32>, +i: U32, dcur: Map<&2, big.Big>) -> Map<&2, big.Big>:
   # the rooms walked, each one's sixteen entries seated
   match rooms:
     case Nil{}:
@@ -890,13 +790,13 @@ def lvl.go(rooms: List<&2, Room>, +dprev: Map<&2, Big>, +g: U32, +targets: Map<&
     case Con{h, t}:
       lvl.go(t, dprev, g, targets, (i + 1 : U32), lvl.name(h, i, dprev, g, targets, dcur))
 
-def levels.go(k: Nat, dprev: Map<&2, Big>, +rooms: List<&2, Room>, +g: U32, +targets: Map<&2, U32>) -> Map<&2, Big>:
+def levels.go(k: Nat, dprev: Map<&2, big.Big>, +rooms: List<&2, Room>, +g: U32, +targets: Map<&2, U32>) -> Map<&2, big.Big>:
   # the level's tables computed: k of them, bottom up
   match k:
     case 0n:
       dprev
     case 1n+p:
-      levels.go(p, lvl.go(rooms, dprev, g, targets, 0, Map.new(&2, Big)), rooms, g, targets)
+      levels.go(p, lvl.go(rooms, dprev, g, targets, 0, Map.new(&2, big.Big)), rooms, g, targets)
 
 # ---- the answers -----------------------------------------------------------------
 
@@ -910,31 +810,31 @@ def t.of(idx: Map<&2, U32>) -> U32:
   # the name table's answer for T
   t.of.of(Map.get(U32, 0, idx, "T"))
 
-def part.n.go(k: Nat, +rooms: List<&2, Room>, +g: U32, +idx: Map<&2, U32>) -> Big:
+def part.n.go(k: Nat, +rooms: List<&2, Room>, +g: U32, +idx: Map<&2, U32>) -> big.Big:
   # the workshop expanded k times: D(k+1, T)[W][E] - the zeroth is the
   # statement's own warmup, the eighth the day's answer
-  D.get(levels.go((k + 1n : Nat), d0.rooms(rooms, g, 0, Map.new(&2, Big)), rooms, g,
+  D.get(levels.go((k + 1n : Nat), d0.rooms(rooms, g, 0, Map.new(&2, big.Big)), rooms, g,
     targets.of(g)), D.key(t.of(idx), 3, 1))
 
-def part.n.of(k: Nat, got: List<&2, Room> & U32 & Map<&2, U32>) -> Big:
+def part.n.of(k: Nat, got: List<&2, Room> & U32 & Map<&2, U32>) -> big.Big:
   # the parse's answers beside the expansion count
   match got:
     case (+rooms, (+g, idx)):
       part.n.go(k, rooms, g, idx)
 
-def part.n(k: Nat, s: String) -> Big:
+def part.n(k: Nat, s: String) -> big.Big:
   # the workshop expanded k times
   part.n.of(k, rooms.of(s))
 
-def part0(s: String) -> Big:
+def part0(s: String) -> big.Big:
   # the zero-expansions workshop: the arrangement as it stands
   part.n(0n, s)
 
-def part1(s: String) -> Big:
+def part1(s: String) -> big.Big:
   # the fully expanded workshop's W-to-E distance
   part.n(8n, s)
 
-def part2(s: String) -> Big:
+def part2(s: String) -> big.Big:
   # the day's second half is the story's ending: there is nothing to
   # compute, and part 1's answer is the day's answer
   part1(s)
@@ -944,6 +844,6 @@ def main() -> IO(Unit):
   do IO<Unit>:
     args : List<String> <- IO.args()
     +text : String <- H.read_file(H.input_path(args, "d12/sample.txt"), 200000)
-    p1 : Big = part1(text)
+    p1 : big.Big = part1(text)
     IO.print("part 1: " ++ big.show(p1)
       ++ "\npart 2: none - the second half is the story's end")

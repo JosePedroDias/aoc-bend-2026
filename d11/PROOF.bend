@@ -37,42 +37,10 @@ def L.the_greater_gate_runs_above():
 
 # --- the count's own arithmetic ---
 
-def L.the_low_digits_carry_at_2_to_the_32():
-  {==}
-
-def L.the_wrap_is_the_negative():
-  {==}
-
-def L.negation_round_trips():
-  {==}
-
-def L.a_negative_count_is_below_zero():
-  {==}
-
-def L.the_signed_compare_reads_the_sign_bit():
-  {==}
-
-# --- the count's own spelling ---
-
-def L.a_negative_count_prints_its_minus():
-  {==}
-
-def L.zero_prints_zero():
-  {==}
-
 def L.a_subtracting_program_can_go_negative():
   {==}
 
 # --- the parse's own shapes ---
-
-def L.the_digit_fold_carries_into_the_high_digit():
-  {==}
-
-def L.the_digit_fold_reaches_past_u32():
-  {==}
-
-def L.a_negative_word_parses_as_the_wrap():
-  {==}
 
 def L.a_plain_add_parses():
   {==}

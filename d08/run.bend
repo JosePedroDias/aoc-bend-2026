@@ -1,6 +1,7 @@
 import Base
 
 import ../helpers.bend as H
+import ../lib/big.bend as big
 
 # https://adventofcode.com/2026/day/8
 #
@@ -223,118 +224,21 @@ def part1(s: String) -> String:
 # own unshifted password - and the protocol's own example answers
 # edebcaac, gated in full.
 #
-# The arithmetic is an unsigned 64-bit kit over U32 pairs: 10^14 is
-# past a U32, and a unary Nat of 10^14 is past memory. The one mul -
-# the triangle n(n+1) - is the schoolbook over 16-bit halves, every
-# wrap detected and carried, exact; the halving of the even n(n+1) is
-# exact. The writing step is found by binary search: the cover is p
+# The arithmetic is lib/big.bend's Big: an unsigned 64-bit kit over
+# U32 pairs - 10^14 is past a U32, and a unary Nat of 10^14 is past
+# memory. The writing step is found by binary search: the cover is p
 # itself once p fits a U32 (L_p >= p always), else the 2^26-step
 # cover (its length ~2.25e15, past any start a 48-bit Nat can spell).
 
-type Big is Data:
-  # an unsigned 64-bit integer: hi*2^32 + lo, the deep positions
-  Big{hi: U32, lo: U32}
-
-def big.of(w: U32) -> Big:
-  # a U32 lifted to the deep positions
-  Big{0, w}
-
-def big.add.fin(ah: U32, bh: U32, sum: U32, c: U32) -> Big:
-  # the low limbs' sum beside its carry: the high limbs summed with
-  # the carry carried in
-  Big{U32.add(U32.add(ah, bh), c), sum}
-
-def big.add(a: Big, b: Big) -> Big:
-  # a + b, mod 2^64 - the low limbs' carry crossing the word boundary
-  # (dead: the honest positions never wrap)
-  match a b:
-    case Big{ah, +al}, Big{bh, bl}:
-      +s : U32 = U32.add(al, bl)
-      big.add.fin(ah, bh, s, Bool.to_u32(U32.is_lt(s, al)))
-
-def big.sub.fin(ah: U32, bh: U32, diff: U32, br: U32) -> Big:
-  # the low limbs' difference beside its borrow: the high limbs
-  # lessened by the borrow
-  Big{U32.sub(U32.sub(ah, bh), br), diff}
-
-def big.sub(a: Big, b: Big) -> Big:
-  # a - b, mod 2^64 - the low limbs' borrow crossing back (dead: the
-  # honest subtractions never borrow)
-  match a b:
-    case Big{ah, +al}, Big{bh, +bl}:
-      big.sub.fin(ah, bh, U32.sub(al, bl), Bool.to_u32(U32.is_lt(al, bl)))
-
-def big.is.lt.verdict(c: Cmp, al: U32, bl: U32) -> Bool:
-  # the high limbs' verdict: less answers less, equal hands the low
-  # limbs the decision
-  match c:
-    case LT{}:
-      True{}
-    case GT{}:
-      False{}
-    case EQ{}:
-      U32.is_lt(al, bl)
-
-def big.is.lt(a: Big, b: Big) -> Bool:
-  # whether a < b, the high limbs first
-  match a b:
-    case Big{ah, al}, Big{bh, bl}:
-      big.is.lt.verdict(U32.cmp(ah, bh), al, bl)
-
-def big.is.le(a: Big, b: Big) -> Bool:
-  # whether a <= b - b < a, negated
-  Bool.not(big.is.lt(b, a))
-
-def u32.hi16(fuel: Nat, u: U32) -> U32:
-  # the sixteen one-bit shifts: the walk to u's top half
-  match fuel:
-    case 0n:
-      u
-    case 1n+f:
-      u32.hi16(f, U32.shr(u))
-
-def u32.top(u: U32) -> U32:
-  # u's top sixteen bits: u div 2^16
-  u32.hi16(16n, u)
-
-def big.mul.go(+uh: U32, +ul: U32, +vh: U32, +vl: U32) -> Big:
-  # the schoolbook: the four partials of the 16-bit halves, the
-  # middle two summed with their 33rd bit kept (the wrap U32.add
-  # leaves), the low limb assembled so it cannot wrap -
-  # (s mod 2^16)*2^16 + t0l < 2^32 - the high limb the rest, exactly
-  +t0 : U32 = U32.mul(ul, vl)
-  +t1 : U32 = U32.mul(uh, vl)
-  +t2 : U32 = U32.mul(ul, vh)
-  +t3 : U32 = U32.mul(uh, vh)
-  +m : U32 = U32.add(t1, t2)
-  +b1 : U32 = Bool.to_u32(U32.is_lt(m, t1))
-  +s : U32 = U32.add(U32.and(m, 65535), u32.top(t0))
-  Big{
-    U32.add(U32.add(U32.add(t3, U32.mul(b1, 65536)), u32.top(m)), u32.top(s)),
-    U32.add(U32.mul(U32.and(s, 65535), 65536), U32.and(t0, 65535))}
-
-def big.mul(+u: U32, +v: U32) -> Big:
-  # the full 64-bit product of two U32s - the product U32.mul wraps,
-  # assembled from 16-bit halves instead; both operands feed their
-  # two halves, so +
-  big.mul.go(u32.top(u), U32.and(u, 65535), u32.top(v), U32.and(v, 65535))
-
-def big.halve(a: Big) -> Big:
-  # the exact halving: the low limb's lost bit the high limb's own
-  # last bit, brought down as 2^31
-  match a:
-    case Big{+hi, lo}:
-      Big{U32.shr(hi), U32.add(U32.shr(lo), U32.mul(U32.and(hi, 1), 2147483648))}
-
 # ---- part 2: the trace ----------------------------------------------------------------------
 
-def len.at(l0: U32, +n: U32) -> Big:
+def len.at(l0: U32, +n: U32) -> big.Big:
   # the string's length after n steps of the growth: l0 + n(n+1)/2 -
   # the triangle number, the halving exact (n(n+1) is even); n feeds
   # both the product and its +1, so +
   big.add(big.halve(big.mul(n, U32.add(n, 1))), big.of(l0))
 
-def written.find(fuel: Nat, mode: U32, +lo: U32, +hi: U32, +p: Big, +l0: U32, mid: U32, ok: Bool) -> U32:
+def written.find(fuel: Nat, mode: U32, +lo: U32, +hi: U32, +p: big.Big, +l0: U32, mid: U32, ok: Bool) -> U32:
   # the binary search for the writing step - the first n whose L_n
   # reaches p - the interval [lo, hi] halving per probe under the
   # cover L_hi >= p; one def, for the probe and its verdicts are a
@@ -362,7 +266,7 @@ def written.find(fuel: Nat, mode: U32, +lo: U32, +hi: U32, +p: Big, +l0: U32, mi
     case _, _:
       hi                  # dead: the modes 1 to 3 are the whole machine
 
-def written.cover(+p: Big, l0: U32, phi: U32, plo: U32, tiny: Bool) -> U32:
+def written.cover(+p: big.Big, l0: U32, phi: U32, plo: U32, tiny: Bool) -> U32:
   # the cover chosen by p's own size: p itself once it fits a U32
   # (L_p >= p always), else the 2^26-step cover - its length ~2.25e15,
   # past any start a 48-bit Nat can spell
@@ -372,14 +276,14 @@ def written.cover(+p: Big, l0: U32, phi: U32, plo: U32, tiny: Bool) -> U32:
     case False{}:
       written.find(256n, 1, 1, 67108864, p, l0, 0, False{})
 
-def written.by(+p: Big, l0: U32) -> U32:
+def written.by(+p: big.Big, l0: U32) -> U32:
   # the step that wrote position p - the first n whose length L_n
   # reaches p; p feeds the cover's verdict and rides the search, so +
   match p:
-    case Big{phi, plo}:
+    case big.Big{phi, plo}:
       written.cover(p, l0, phi, plo, U32.is_zero(phi))
 
-def trace.back(p: Big, l0: U32, +n: U32) -> Big:
+def trace.back(p: big.Big, l0: U32, +n: U32) -> big.Big:
   # the position letter p traces to: step n wrote p as its k-th
   # appended letter (k = p - L_{n-1}), and the k-th letter appended is
   # the window's k-th from its end - the source 2n + L_{n-1} - p; n
@@ -394,13 +298,13 @@ def letter.got(got: Maybe<&2, Char>) -> Char:
     case None{}:
       ' '               # dead: a traced position is a seed position
 
-def letter.read(p: Big, seed: String) -> Char:
+def letter.read(p: big.Big, seed: String) -> Char:
   # the seed's own p-th letter, the string 1-indexed
   match p:
-    case Big{_, lo}:
+    case big.Big{_, lo}:
       letter.got(String.get(seed, U32.to_nat(U32.sub(lo, 1))))
 
-def letter.at(fuel: Nat, mode: U32, +p: Big, +l0: U32, +seed: String, seeded: Bool) -> Char:
+def letter.at(fuel: Nat, mode: U32, +p: big.Big, +l0: U32, +seed: String, seeded: Bool) -> Char:
   # the letter at position p, traced back hop by hop to the seed -
   # one def, for the hop and its verdicts are a cycle: mode 1 asks
   # whether p sits inside the seed, 2 judges it. The fuel is the
@@ -422,7 +326,7 @@ def letter.at(fuel: Nat, mode: U32, +p: Big, +l0: U32, +seed: String, seeded: Bo
 
 # ---- part 2: the password --------------------------------------------------------------------
 
-def p2.go(len: Nat, +cur: Big, +l0: U32, +seed: String, acc: List<&2, Char>) -> List<&2, Char>:
+def p2.go(len: Nat, +cur: big.Big, +l0: U32, +seed: String, acc: List<&2, Char>) -> List<&2, Char>:
   # the len positions from the start traced, each letter derived on
   # its own - no string ever stored - the letters consed back to
   # front, turned around at the end; the position feeds both its own
@@ -434,16 +338,16 @@ def p2.go(len: Nat, +cur: Big, +l0: U32, +seed: String, acc: List<&2, Char>) -> 
       p2.go(k, big.add(cur, big.of(1)), l0, seed,
         Con{letter.at(64n, 1, cur, l0, seed, False{}), acc})
 
-def p2.of(+seed: String, start: Big, len: Nat) -> String:
+def p2.of(+seed: String, start: big.Big, len: Nat) -> String:
   # the password the trace answers: the len letters from position
   # start, each traced back to the seed; the seed feeds both its own
   # length and the walk, so +
   String.from_list(List.reverse(&2, Char,
     p2.go(len, start, U32.from_nat(String.length(seed)), seed, Nil{})))
 
-def p2.shift() -> Big:
+def p2.shift() -> big.Big:
   # the protocol's change: 10^14 added to the start - the position
-  # shift as a 64-bit product, Big{23283, 276447232} (pinned by law)
+  # shift as a 64-bit product, big.Big{23283, 276447232} (pinned by law)
   big.mul(1000000, 100000000)
 
 def p2.par(p: Par) -> String:
